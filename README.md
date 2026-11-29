@@ -35,8 +35,9 @@ The DMG is signed with a Developer ID certificate and notarized by Apple, so it 
 ## Building from source
 
 1. Clone the repository
-2. Open `Lune.xcodeproj` in Xcode
-3. Build and run with `Cmd+B`
+2. Copy `Lune/Config/Secrets.swift.template` to `Lune/Config/Secrets.swift` (gitignored). The placeholder values are enough to build; to use Last.fm, put the API key and secret of your own [Last.fm API account](https://www.last.fm/api/account/create) there
+3. Open `Lune.xcodeproj` in Xcode
+4. Build and run with `Cmd+B`
 
 ## Setup
 
@@ -54,12 +55,12 @@ If your server uses a certificate macOS doesn't trust (self-signed, or from a pr
 
 ### Last.fm Scrobbling
 
-1. Register an app at [last.fm/api/account/create](https://www.last.fm/api/account/create)
-2. Open Settings > Last.fm
-3. Paste your API key and secret
-4. Click "Connect Last.fm" and authorize in your browser
-5. Click "I've authorized — Finish connecting"
-6. Toggle "Enable scrobbling" to start sending plays to Last.fm
+The release DMG includes Lune's Last.fm API key, so you don't need to register an app or paste a key. (A build from source uses the key in `Lune/Config/Secrets.swift`; see "Building from source".)
+
+1. Open Settings > Last.fm
+2. Click "Sign in with Last.fm" and authorize in your browser
+3. Click "I've authorized — Finish connecting"
+4. Toggle "Enable scrobbling" to start sending plays to Last.fm
 
 ### Playback Settings
 
