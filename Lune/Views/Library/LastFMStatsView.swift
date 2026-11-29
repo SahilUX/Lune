@@ -106,6 +106,8 @@ struct TabToggleButton: View {
 struct RecentScrobblesTab: View {
     @State private var tracks: [[String: Any]] = []
     @State private var isLoading = false
+    @State private var loadError: Error?
+    @State private var reloadToken = 0
 
     var body: some View {
         Group {
@@ -116,6 +118,10 @@ struct RecentScrobblesTab: View {
                     }
                 }
                 .padding()
+            } else if let loadError {
+                LastFMLoadErrorView(error: loadError) {
+                    reloadToken += 1
+                }
             } else if tracks.isEmpty {
                 ContentUnavailableView("No scrobbles yet", systemImage: "music.note")
             } else {
@@ -130,7 +136,7 @@ struct RecentScrobblesTab: View {
                 }
             }
         }
-        .task {
+        .task(id: reloadToken) {
             await loadTracks()
         }
     }
@@ -138,8 +144,14 @@ struct RecentScrobblesTab: View {
     private func loadTracks() async {
         isLoading = true
         do {
-            tracks = try await LastFMClient.shared.getRecentTracks(limit: 50)
+            let fetched = try await LastFMClient.shared.getRecentTracks(limit: 50)
+            guard !Task.isCancelled else { return }
+            tracks = fetched
+            loadError = nil
         } catch {
+            // A cancelled load (period changed, tab left) is not a failure; the new load owns the state.
+            if Task.isCancelled { return }
+            loadError = error
             print("[Last.fm] Failed to load recent tracks: \(error)")
         }
         isLoading = false
@@ -295,10 +307,18 @@ struct SkeletonScrobbleRow: View {
 
 // MARK: - Top Tracks
 
+/// Keys a top-list load: a new period or a Retry tap cancels the running load and starts another.
+private struct LoadKey: Hashable {
+    let period: LastFMPeriod
+    let attempt: Int
+}
+
 struct TopTracksTab: View {
     @State private var period: LastFMPeriod = .month
     @State private var tracks: [[String: Any]] = []
     @State private var isLoading = false
+    @State private var loadError: Error?
+    @State private var reloadToken = 0
 
     private let columns = [GridItem(.adaptive(minimum: 160, maximum: 200), spacing: 20)]
 
@@ -312,17 +332,23 @@ struct TopTracksTab: View {
             .pickerStyle(.segmented)
             .padding()
 
-            ScrollView {
-                if isLoading {
+            if isLoading {
+                ScrollView {
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(0..<12, id: \.self) { _ in
                             SkeletonGridCard()
                         }
                     }
                     .padding(20)
-                } else if tracks.isEmpty {
-                    ContentUnavailableView("No data", systemImage: "chart.bar")
-                } else {
+                }
+            } else if let loadError {
+                LastFMLoadErrorView(error: loadError) {
+                    reloadToken += 1
+                }
+            } else if tracks.isEmpty {
+                ContentUnavailableView("No data", systemImage: "chart.bar")
+            } else {
+                ScrollView {
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(tracks.indices, id: \.self) { index in
                             TopTrackCard(track: tracks[index], rank: index + 1)
@@ -332,7 +358,7 @@ struct TopTracksTab: View {
                 }
             }
         }
-        .task(id: period) {
+        .task(id: LoadKey(period: period, attempt: reloadToken)) {
             await loadTracks()
         }
     }
@@ -340,15 +366,14 @@ struct TopTracksTab: View {
     private func loadTracks() async {
         isLoading = true
         do {
-            tracks = try await LastFMClient.shared.getTopTracks(period: period, limit: 50)
-            if let firstTrack = tracks.first {
-                if let images = firstTrack["image"] {
-                    print("[Last.fm] First track images: \(images)")
-                } else {
-                    print("[Last.fm] No images in first track")
-                }
-            }
+            let fetched = try await LastFMClient.shared.getTopTracks(period: period, limit: 50)
+            guard !Task.isCancelled else { return }
+            tracks = fetched
+            loadError = nil
         } catch {
+            // A cancelled load (period changed, tab left) is not a failure; the new load owns the state.
+            if Task.isCancelled { return }
+            loadError = error
             print("[Last.fm] Failed to load top tracks: \(error)")
         }
         isLoading = false
@@ -490,6 +515,8 @@ struct TopArtistsTab: View {
     @State private var period: LastFMPeriod = .month
     @State private var artists: [[String: Any]] = []
     @State private var isLoading = false
+    @State private var loadError: Error?
+    @State private var reloadToken = 0
 
     private let columns = [GridItem(.adaptive(minimum: 160, maximum: 200), spacing: 20)]
 
@@ -503,17 +530,23 @@ struct TopArtistsTab: View {
             .pickerStyle(.segmented)
             .padding()
 
-            ScrollView {
-                if isLoading {
+            if isLoading {
+                ScrollView {
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(0..<12, id: \.self) { _ in
                             SkeletonGridCard()
                         }
                     }
                     .padding(20)
-                } else if artists.isEmpty {
-                    ContentUnavailableView("No data", systemImage: "chart.bar")
-                } else {
+                }
+            } else if let loadError {
+                LastFMLoadErrorView(error: loadError) {
+                    reloadToken += 1
+                }
+            } else if artists.isEmpty {
+                ContentUnavailableView("No data", systemImage: "chart.bar")
+            } else {
+                ScrollView {
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(artists.indices, id: \.self) { index in
                             TopArtistCard(artist: artists[index], rank: index + 1)
@@ -523,7 +556,7 @@ struct TopArtistsTab: View {
                 }
             }
         }
-        .task(id: period) {
+        .task(id: LoadKey(period: period, attempt: reloadToken)) {
             await loadArtists()
         }
     }
@@ -531,8 +564,14 @@ struct TopArtistsTab: View {
     private func loadArtists() async {
         isLoading = true
         do {
-            artists = try await LastFMClient.shared.getTopArtists(period: period, limit: 50)
+            let fetched = try await LastFMClient.shared.getTopArtists(period: period, limit: 50)
+            guard !Task.isCancelled else { return }
+            artists = fetched
+            loadError = nil
         } catch {
+            // A cancelled load (period changed, tab left) is not a failure; the new load owns the state.
+            if Task.isCancelled { return }
+            loadError = error
             print("[Last.fm] Failed to load top artists: \(error)")
         }
         isLoading = false
@@ -642,6 +681,8 @@ struct TopAlbumsTab: View {
     @State private var period: LastFMPeriod = .month
     @State private var albums: [[String: Any]] = []
     @State private var isLoading = false
+    @State private var loadError: Error?
+    @State private var reloadToken = 0
 
     private let columns = [GridItem(.adaptive(minimum: 160, maximum: 200), spacing: 20)]
 
@@ -655,17 +696,23 @@ struct TopAlbumsTab: View {
             .pickerStyle(.segmented)
             .padding()
 
-            ScrollView {
-                if isLoading {
+            if isLoading {
+                ScrollView {
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(0..<12, id: \.self) { _ in
                             SkeletonGridCard()
                         }
                     }
                     .padding(20)
-                } else if albums.isEmpty {
-                    ContentUnavailableView("No data", systemImage: "chart.bar")
-                } else {
+                }
+            } else if let loadError {
+                LastFMLoadErrorView(error: loadError) {
+                    reloadToken += 1
+                }
+            } else if albums.isEmpty {
+                ContentUnavailableView("No data", systemImage: "chart.bar")
+            } else {
+                ScrollView {
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(albums.indices, id: \.self) { index in
                             TopAlbumCard(album: albums[index], rank: index + 1)
@@ -675,7 +722,7 @@ struct TopAlbumsTab: View {
                 }
             }
         }
-        .task(id: period) {
+        .task(id: LoadKey(period: period, attempt: reloadToken)) {
             await loadAlbums()
         }
     }
@@ -683,8 +730,14 @@ struct TopAlbumsTab: View {
     private func loadAlbums() async {
         isLoading = true
         do {
-            albums = try await LastFMClient.shared.getTopAlbums(period: period, limit: 50)
+            let fetched = try await LastFMClient.shared.getTopAlbums(period: period, limit: 50)
+            guard !Task.isCancelled else { return }
+            albums = fetched
+            loadError = nil
         } catch {
+            // A cancelled load (period changed, tab left) is not a failure; the new load owns the state.
+            if Task.isCancelled { return }
+            loadError = error
             print("[Last.fm] Failed to load top albums: \(error)")
         }
         isLoading = false
@@ -803,6 +856,40 @@ struct TopAlbumCard: View {
             selectedAlbum = result.albums.first
         } catch {
             print("[Last.fm] Failed to search album: \(error)")
+        }
+    }
+}
+
+// MARK: - Load Error
+
+/// Shown in place of a tab's list when its Last.fm request failed, so a refused call isn't
+/// mistaken for an empty history. Last.fm's own refusals (`apiError`) read as "unavailable";
+/// anything else (network, decoding, not signed in) reads as a generic load failure.
+struct LastFMLoadErrorView: View {
+    let error: Error
+    let retry: () -> Void
+
+    private var title: String {
+        if case LastFMError.apiError = error {
+            return "Last.fm stats are unavailable right now"
+        }
+        return "Couldn't load from Last.fm"
+    }
+
+    private var detail: String {
+        if case LastFMError.apiError(_, let message) = error {
+            return message
+        }
+        return error.localizedDescription
+    }
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(detail)
+        } actions: {
+            Button("Retry", action: retry)
         }
     }
 }
