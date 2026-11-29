@@ -106,6 +106,7 @@ struct TabToggleButton: View {
 struct RecentScrobblesTab: View {
     @State private var tracks: [[String: Any]] = []
     @State private var isLoading = false
+    @State private var loadError: Error?
 
     var body: some View {
         Group {
@@ -116,6 +117,10 @@ struct RecentScrobblesTab: View {
                     }
                 }
                 .padding()
+            } else if let loadError {
+                LastFMLoadErrorView(error: loadError) {
+                    Task { await loadTracks() }
+                }
             } else if tracks.isEmpty {
                 ContentUnavailableView("No scrobbles yet", systemImage: "music.note")
             } else {
@@ -139,7 +144,11 @@ struct RecentScrobblesTab: View {
         isLoading = true
         do {
             tracks = try await LastFMClient.shared.getRecentTracks(limit: 50)
+            loadError = nil
         } catch {
+            // A cancelled load (period changed, tab left) is not a failure; the new load owns the state.
+            if Task.isCancelled { return }
+            loadError = error
             print("[Last.fm] Failed to load recent tracks: \(error)")
         }
         isLoading = false
@@ -299,6 +308,7 @@ struct TopTracksTab: View {
     @State private var period: LastFMPeriod = .month
     @State private var tracks: [[String: Any]] = []
     @State private var isLoading = false
+    @State private var loadError: Error?
 
     private let columns = [GridItem(.adaptive(minimum: 160, maximum: 200), spacing: 20)]
 
@@ -320,6 +330,10 @@ struct TopTracksTab: View {
                         }
                     }
                     .padding(20)
+                } else if let loadError {
+                    LastFMLoadErrorView(error: loadError) {
+                        Task { await loadTracks() }
+                    }
                 } else if tracks.isEmpty {
                     ContentUnavailableView("No data", systemImage: "chart.bar")
                 } else {
@@ -341,6 +355,7 @@ struct TopTracksTab: View {
         isLoading = true
         do {
             tracks = try await LastFMClient.shared.getTopTracks(period: period, limit: 50)
+            loadError = nil
             if let firstTrack = tracks.first {
                 if let images = firstTrack["image"] {
                     print("[Last.fm] First track images: \(images)")
@@ -349,6 +364,9 @@ struct TopTracksTab: View {
                 }
             }
         } catch {
+            // A cancelled load (period changed, tab left) is not a failure; the new load owns the state.
+            if Task.isCancelled { return }
+            loadError = error
             print("[Last.fm] Failed to load top tracks: \(error)")
         }
         isLoading = false
@@ -490,6 +508,7 @@ struct TopArtistsTab: View {
     @State private var period: LastFMPeriod = .month
     @State private var artists: [[String: Any]] = []
     @State private var isLoading = false
+    @State private var loadError: Error?
 
     private let columns = [GridItem(.adaptive(minimum: 160, maximum: 200), spacing: 20)]
 
@@ -511,6 +530,10 @@ struct TopArtistsTab: View {
                         }
                     }
                     .padding(20)
+                } else if let loadError {
+                    LastFMLoadErrorView(error: loadError) {
+                        Task { await loadArtists() }
+                    }
                 } else if artists.isEmpty {
                     ContentUnavailableView("No data", systemImage: "chart.bar")
                 } else {
@@ -532,7 +555,11 @@ struct TopArtistsTab: View {
         isLoading = true
         do {
             artists = try await LastFMClient.shared.getTopArtists(period: period, limit: 50)
+            loadError = nil
         } catch {
+            // A cancelled load (period changed, tab left) is not a failure; the new load owns the state.
+            if Task.isCancelled { return }
+            loadError = error
             print("[Last.fm] Failed to load top artists: \(error)")
         }
         isLoading = false
@@ -642,6 +669,7 @@ struct TopAlbumsTab: View {
     @State private var period: LastFMPeriod = .month
     @State private var albums: [[String: Any]] = []
     @State private var isLoading = false
+    @State private var loadError: Error?
 
     private let columns = [GridItem(.adaptive(minimum: 160, maximum: 200), spacing: 20)]
 
@@ -663,6 +691,10 @@ struct TopAlbumsTab: View {
                         }
                     }
                     .padding(20)
+                } else if let loadError {
+                    LastFMLoadErrorView(error: loadError) {
+                        Task { await loadAlbums() }
+                    }
                 } else if albums.isEmpty {
                     ContentUnavailableView("No data", systemImage: "chart.bar")
                 } else {
@@ -684,7 +716,11 @@ struct TopAlbumsTab: View {
         isLoading = true
         do {
             albums = try await LastFMClient.shared.getTopAlbums(period: period, limit: 50)
+            loadError = nil
         } catch {
+            // A cancelled load (period changed, tab left) is not a failure; the new load owns the state.
+            if Task.isCancelled { return }
+            loadError = error
             print("[Last.fm] Failed to load top albums: \(error)")
         }
         isLoading = false
@@ -803,6 +839,40 @@ struct TopAlbumCard: View {
             selectedAlbum = result.albums.first
         } catch {
             print("[Last.fm] Failed to search album: \(error)")
+        }
+    }
+}
+
+// MARK: - Load Error
+
+/// Shown in place of a tab's list when its Last.fm request failed, so a refused call isn't
+/// mistaken for an empty history. Last.fm's own refusals (`apiError`) read as "unavailable";
+/// anything else (network, decoding, not signed in) reads as a generic load failure.
+struct LastFMLoadErrorView: View {
+    let error: Error
+    let retry: () -> Void
+
+    private var title: String {
+        if case LastFMError.apiError = error {
+            return "Last.fm stats are unavailable right now"
+        }
+        return "Couldn't load from Last.fm"
+    }
+
+    private var detail: String {
+        if case LastFMError.apiError(_, let message) = error {
+            return message
+        }
+        return error.localizedDescription
+    }
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(detail)
+        } actions: {
+            Button("Retry", action: retry)
         }
     }
 }
