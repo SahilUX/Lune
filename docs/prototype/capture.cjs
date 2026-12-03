@@ -27,6 +27,9 @@ const assert = require('node:assert/strict');
         await page.selectOption('#jump', screen);
         assert.equal(await page.locator('#main').innerText().then(t => t.length > 0), true);
         assert.equal(await page.locator('.eyebrow,.hand').count(), 0);
+        assert.ok(await page.locator('#desktop .primary').count() <= 1, `${screen}: one primary`);
+        assert.equal(await page.locator('.footer .back-nav,.about-footer .back-nav').count(), 0);
+        assert.equal(await page.locator('#desktop button').evaluateAll(buttons => buttons.every(b => getComputedStyle(b).whiteSpace === 'nowrap')), true);
         assert.equal(await page.locator('body').evaluate(body => [...body.querySelectorAll('*')].filter(el => el.closest('svg') === null).every(el => !getComputedStyle(el).fontFamily.includes('Gochi'))), true);
         if (screen !== 'cards') {
           const unboxed = await page.locator('.card').evaluateAll(tiles => tiles.every(tile => {
