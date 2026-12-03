@@ -23,17 +23,17 @@ The approved `public/icons/apps/lune.svg` from the brand repository is embedded 
 | Content ground | Pure white `#FFFFFF` | Black `#111111` |
 | Main text | Black `#111111` | White `#FFFFFF` |
 | Secondary text | `#555555` | `#BDBDBD` |
-| Neutral filled blocks | `#F0F0F0` | `#242424` |
+| Control and alert fills | `#F0F0F0` | `#242424` |
 | Primary action and selection | Black with white text | White with black text |
 | Keyboard focus | Cobalt `#1F35C9` | Lime `#C6E33A` |
 
-White is the ground in every light-mode screen. Neutral filled controls and cards sit on it. Cream and off-white grounds do not appear. Dark mode follows the system in the eventual app. The prototype theme button is a review control, not a proposal for another Settings preference. Full player keeps its existing dark listening space in both appearances.
+White is the ground in every light-mode screen. Image-led content has no container. Native controls and alerts may use neutral fills. Cream and off-white grounds do not appear. Dark mode follows the system in the eventual app. The prototype theme button is a review control, not a proposal for another Settings preference. Full player keeps its existing dark listening space in both appearances.
 
 Headings use Archivo at width 62 and weight 900, starting at 38 pt for a library heading and 26 pt for a smaller heading. Regular-width Archivo at 14 pt handles app content, with 12 pt metadata. Gochi Hand appears only in short decorative notes. macOS owns menu fonts, title bars, alerts, keyboard conventions, and media controls. In implementation, bundle licensed fonts, keep system fallbacks, and let long or non-Latin names wrap in a regular-width face. Do not stretch rendered text to imitate condensation.
 
-Use solid fills by default. Screen 01 shows the same album card filled and as a white card with a 2px `#111111` edge and `8px 8px 0 #111111` shadow. That comparison is the only outlined card treatment in the prototype. No coloured left-edge stripes or thin outlined rounded boxes. Inputs are neutral filled controls. Production controls may retain a native boundary where macOS needs it for usability.
+Use no container for album, artist, playlist, and other image-led tiles. The image edge defines the tile. Put the title and subtitle directly below, with no panel, surrounding padding box, outline, or fill. Spacing groups the items. Reserve filled surfaces for groups that need them, such as alerts and sheets. Screen 01 compares the same album with no container, a filled block, and a white card with a 2px `#111111` edge and `8px 8px 0 #111111` shadow. No container is the default. The filled and outlined content-card treatments appear only in that comparison. No coloured left-edge stripes or thin outlined rounded boxes. Inputs are neutral filled controls. Production controls may retain a native boundary where macOS needs it for usability.
 
-Spacing follows an 8-unit rhythm, with 24 to 32 pt between major groups and 12 to 16 pt inside cards. Native control shapes win over decorative brand shapes. Keep album titles and track names regular width. Only short headings use the condensed face.
+Spacing follows an 8-unit rhythm, with 24 to 32 pt between major groups and 12 pt from an image to its title. Content tiles have no outer padding. Native control shapes win over decorative brand shapes. Keep album titles and track names regular width. Only short headings use the condensed face.
 
 ## Screens and states
 
@@ -41,12 +41,12 @@ The names in the first column match prototype index entries. Every row has a PNG
 
 | Prototype screens | What changes and why |
 | --- | --- |
-| 01 Card decision | Compare the exact same card as a solid fill and as the H outline with hard shadow. Recommend filled blocks because a library already has many album images. D2 is labelled here. |
-| 02 Albums, 03 Album list | Keep Albums as the initial selection. Preserve search, grid and list, genre filter, and name, artist, and year sorting from `AlbumGridView.swift`. Replace decorative shadows with filled blocks. D1 labels the product accent. |
+| 01 Card decision | Compare the exact same album with no container, a filled block, and the H outline with hard shadow. No container is the default. The artwork edge defines the tile, and labels sit directly underneath. D2 is labelled here. |
+| 02 Albums, 03 Album list | Keep Albums as the initial selection. Preserve search, grid and list, genre filter, and name, artist, and year sorting from `AlbumGridView.swift`. Remove container fills, padding boxes, and decorative shadows from tiles. Group artwork and labels through spacing. D1 labels the product accent. |
 | 04 Artists, 05 Artist drawer | Keep artist search, grid and list, and sorting. Put an artist's albums in a drawer over the library. Names stay regular width. This changes the current pushed detail presentation, not the information available. D3. |
 | 06 Album drawer | Keep cover, artist, year, tracks, Play, enqueue, favorite, and add-to-playlist actions. Open it over the current collection instead of navigating to another page. A bottom Done action closes the drawer. D3. |
-| 07 Songs | Preserve title, artist, album, and duration sorting, search, enqueue, favorites, and playlist actions from `SongListView.swift`. Use quiet filled rows. The track action sheet demonstrates the secondary commands. |
-| 08 Genres, 09 Genre drawer | Keep name and song-count sorting, grid and list, and the albums within each genre. Replace tinted gradients with solid blocks. Genre albums open in a drawer. D3. |
+| 07 Songs | Preserve title, artist, album, and duration sorting, search, enqueue, favorites, and playlist actions from `SongListView.swift`. Use unboxed rows with spacing and type hierarchy. The track action sheet demonstrates the secondary commands. |
+| 08 Genres, 09 Genre drawer | Keep name and song-count sorting, grid and list, and the albums within each genre. Keep genre artwork as the tile edge, with labels below and no surrounding panel. Genre albums open in a drawer. D3. |
 | 10 Favorites, 11 Empty favorites | Keep the searchable, sortable starred-song list and Shuffle. Empty copy explains how to populate it. It does not imply a connection failure. |
 | 12 Playlist, 13 Playlist error | Keep sidebar playlists, Play, Add to queue, and view-only sorting. The source uses server order by default and has no playlist track-reordering action. Do not add one. Keep duplicate track positions distinct. Details use a drawer, and a failed fetch offers Try again. D3. |
 | 14 Search, 15 Search empty | Keep the current artist, album, and song groups and the empty search prompt from `SearchView.swift`. A global Search command remains in the native app's existing command system. This prototype exposes Search in the review index. Typing in the empty example opens populated results. |
@@ -64,7 +64,7 @@ The names in the first column match prototype index entries. Every row has a PNG
 | 35 Playback settings | Keep local and remote format and bitrate pickers, Menu bar player, and Hide main window when entering PiP. These controls apply immediately today. Do not add a misleading Save button. A Done footer closes the presentation. D6. |
 | 36 Cache settings, 37 Cleared cache | Keep size limits, stored byte count, and Clear cache. The cleared state shows zero bytes after clearing track and image caches. The mock action only changes sample data. D6. |
 | 38 Last.fm sign in, 39 Last.fm authorize, 40 Last.fm auth error, 41 Last.fm connected | Keep the existing browser authorization followed by Finish connecting. Keep Cancel, retryable errors, Disconnect, and the scrobbling toggle. Disable scrobbling until an account exists. Primary flow buttons share the bottom footer. D6. |
-| 42 Recent scrobbles, 43 Top tracks, 44 Top artists, 45 Top albums | Keep the four current Last.fm tabs and existing time periods on ranked views. Use regular-width names and filled rows, without inventing a dashboard score. Existing library matching remains responsible for playable results. D7. |
+| 42 Recent scrobbles, 43 Top tracks, 44 Top artists, 45 Top albums | Keep the four current Last.fm tabs and existing time periods on ranked views. Use regular-width names and unboxed rows, without inventing a dashboard score. Existing library matching remains responsible for playable results. D7. |
 | 46 No scrobbles, 47 Last.fm error | Show an empty history separately from a failed request. Keep retry and service-provided error detail in the app. These specimens must never make unavailable data look like zero plays. D7. |
 
 The sidebar stays native in implementation. Shuffle all, Artists, Albums, Songs, Genres, Favorites, Last.fm, and existing playlists keep their roles. Settings remains a native separate window with the existing four tabs. The prototype shows it above the library to keep context visible on a phone. Album, artist, genre, and playlist detail drawers are the proposed presentation change. Nested details replace the contents of the same drawer, with the original library behind it.
@@ -86,7 +86,7 @@ Black and white primary pairs have ample contrast. Final implementation must mea
 These are recommendations to accept or change in review, not questions blocking this PR.
 
 1. **D1, product accent.** Use black for Lune, with white actions in dark mode. Keep the approved crescent icon exactly. Review Albums in both themes.
-2. **D2, card treatment.** Choose filled blocks as the default. The same-card comparison on screen 01 shows the alternative 2px black outline and hard offset shadow.
+2. **D2, card treatment.** Use no container by default. Screen 01 compares it with a filled block and the 2px black outline with hard offset shadow. Filled surfaces remain for groups that need them, such as alerts and sheets.
 3. **D3, details.** Replace pushed album, artist, genre, and playlist details with drawers over the current collection. Keep the existing contents and actions. Nested selection reuses the drawer.
 4. **D4, queue.** Keep the existing sheet and drag handles. Move Done into the bottom footer. Keep playlist server order and its existing view-only sorting.
 5. **D5, players.** Keep the playback bar, expanded player, record choice, dark full player, PiP, and menu bar player. Apply H to the chrome while keeping platform transport and native full-screen behaviour.
@@ -97,6 +97,6 @@ These are recommendations to accept or change in review, not questions blocking 
 
 The capture runner is [capture.cjs](prototype/capture.cjs). With Playwright available to Node and Chromium installed, run `node docs/prototype/capture.cjs`. `NODE_PATH` can point to an external Playwright installation. `PLAYWRIGHT_CHROMIUM_EXECUTABLE` can select an existing Chromium executable. Google Fonts needs a network connection for the intended typography. The rest of the prototype has inline CSS, JavaScript, icons, and artwork and can be opened as a local file. Offline, system fonts remain readable.
 
-The runner captures each of the 47 states in light and dark, plus a 390 px phone index. It checks JavaScript errors, font availability, every index destination, phone fit, drawer return, search filtering, play and pause, keyboard queue reorder, and the simulated connection path. PNGs are browser design evidence only. Native layout, macOS material behaviour, media keys, live playback, certificate trust, server fallback, and real Last.fm authorization remain unproven by this work.
+The runner captures each of the 47 states in light and dark, plus a 390 px phone index. It checks JavaScript errors, font availability, every index destination, phone fit, drawer return, search filtering, play and pause, keyboard queue reorder, and the simulated connection path. It also checks that image-led tiles have no background, padding, or border outside the three-option comparison. PNGs are browser design evidence only. Native layout, macOS material behaviour, media keys, live playback, certificate trust, server fallback, and real Last.fm authorization remain unproven by this work.
 
 After design approval, implementation needs a separate scoped change and Mac verification. Preserve Keychain entries, UserDefaults keys, cache formats, Subsonic calls, scrobbling rules, certificate pinning, and saved display choices. No donation link belongs in this redesign. This PR stays open for design review.

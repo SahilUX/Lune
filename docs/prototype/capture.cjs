@@ -26,6 +26,15 @@ const assert = require('node:assert/strict');
       for (const screen of screens) {
         await page.selectOption('#jump', screen);
         assert.equal(await page.locator('#main').innerText().then(t => t.length > 0), true);
+        if (screen !== 'cards') {
+          const unboxed = await page.locator('.card').evaluateAll(tiles => tiles.every(tile => {
+            const style = getComputedStyle(tile);
+            return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.padding === '0px' && style.borderWidth === '0px';
+          }));
+          assert.equal(unboxed, true, `${screen}: image tiles have no container`);
+        } else {
+          assert.equal(await page.locator('.comparison > .card').count(), 3);
+        }
         await page.locator('#desktop').screenshot({ path: path.join(__dirname, 'screens', `${screen}-${theme}.png`) });
       }
     }
