@@ -2,7 +2,7 @@
 
 Design proposal for review, 3 December 2026. This PR contains design files only. Implementation, builds, signing, and release work wait for approval.
 
-Open the [clickable prototype](prototype/index.html). Its index covers 47 screens and states. Each has [light and dark PNGs](prototype/screens), named `<screen>-<appearance>.png`. Start with **01 Card decision**, then **02 Albums**. The Mac window scales to fit a 390 px phone. **Zoom in** lets you inspect it at full size and pan. The surrounding review controls stay at phone size. This is a Mac app viewed on a phone, not a proposed iPhone app.
+Open the [clickable prototype](prototype/index.html). Its index covers 51 screens and states. Each has [light and dark PNGs](prototype/screens), named `<screen>-<appearance>.png`. Start with **01 Card decision**, then **02 Albums**. The Mac window scales to fit a 390 px phone. **Zoom in** lets you inspect it at full size and pan. The surrounding review controls stay at phone size. This is a Mac app viewed on a phone, not a proposed iPhone app.
 
 ## Start with the app that exists
 
@@ -24,12 +24,13 @@ The approved `public/icons/apps/lune.svg` from the brand repository is embedded 
 | Main text | Black `#111111` | White `#FFFFFF` |
 | Secondary text | `#555555` | `#BDBDBD` |
 | Control and alert fills | `#F0F0F0` | `#242424` |
-| Primary action and selection | Black with white text | White with black text |
+| Primary action | Black with white text | Black with white text |
+| Selected navigation | Black with white text | White with black text |
 | Keyboard focus | Cobalt `#1F35C9` | Lime `#C6E33A` |
 
-White is the ground in every light-mode screen. Image-led content has no container. Native controls and alerts may use neutral fills. Cream and off-white grounds do not appear. Dark mode follows the system in the eventual app. The prototype theme button is a review control, not a proposal for another Settings preference. Full player keeps its existing dark listening space in both appearances.
+White is the ground in every light-mode screen. Image-led content has no container. Native controls and alerts may use neutral fills. Cream and off-white grounds do not appear. Dark mode follows the system in the eventual app. The prototype theme button is a review control, not a proposal for another Settings preference. Full player keeps its existing dark listening space in both appearances. Amber and lime always use black ink. Pink is reserved for marks, highlights, and small accents, never a primary button fill. Black on pink passes AA at about 5.4:1, but the large fill can vibrate, so primary buttons use black with white text in both themes.
 
-Headings use Archivo at width 62 and weight 900, starting at 38 pt for a library heading and 26 pt for a smaller heading. Regular-width Archivo at 14 pt handles app content, with 12 pt metadata. Gochi Hand appears only in short decorative notes. macOS owns menu fonts, title bars, alerts, keyboard conventions, and media controls. In implementation, bundle licensed fonts, keep system fallbacks, and let long or non-Latin names wrap in a regular-width face. Do not stretch rendered text to imitate condensation.
+Headings use Archivo at width 62 and weight 900, starting at 38 pt for a library heading and 26 pt for a smaller heading. Regular-width Archivo at 14 pt handles app content, with 12 pt metadata. No words use a handwritten face. Notes use regular Archivo. There are no eyebrow labels above headings or sections. Fold meaningful context into headings or body copy. Hand-drawn SVG strokes may decorate a heading, but must not carry essential information. The approved icon retains its supplied signature artwork unchanged. macOS owns menu fonts, title bars, alerts, keyboard conventions, and media controls. In implementation, bundle licensed fonts, keep system fallbacks, and let long or non-Latin names wrap in a regular-width face. Do not stretch rendered text to imitate condensation.
 
 Use no container for album, artist, playlist, and other image-led tiles. The image edge defines the tile. Put the title and subtitle directly below, with no panel, surrounding padding box, outline, or fill. Spacing groups the items. Reserve filled surfaces for groups that need them, such as alerts and sheets. Screen 01 compares the same album with no container, a filled block, and a white card with a 2px `#111111` edge and `8px 8px 0 #111111` shadow. No container is the default. The filled and outlined content-card treatments appear only in that comparison. No coloured left-edge stripes or thin outlined rounded boxes. Inputs are neutral filled controls. Production controls may retain a native boundary where macOS needs it for usability.
 
@@ -66,6 +67,8 @@ The names in the first column match prototype index entries. Every row has a PNG
 | 38 Last.fm sign in, 39 Last.fm authorize, 40 Last.fm auth error, 41 Last.fm connected | Keep the existing browser authorization followed by Finish connecting. Keep Cancel, retryable errors, Disconnect, and the scrobbling toggle. Disable scrobbling until an account exists. Primary flow buttons share the bottom footer. D6. |
 | 42 Recent scrobbles, 43 Top tracks, 44 Top artists, 45 Top albums | Keep the four current Last.fm tabs and existing time periods on ranked views. Use regular-width names and unboxed rows, without inventing a dashboard score. Existing library matching remains responsible for playable results. D7. |
 | 46 No scrobbles, 47 Last.fm error | Show an empty history separately from a failed request. Keep retry and service-provided error detail in the app. These specimens must never make unavailable data look like zero plays. D7. |
+| 48 App menu, 49 About Lune | Add a native About Lune window from the Lune app menu, plus an About Lune link in Settings. The content order is app icon and name, version and build, one plain description, linked creator credit, Privacy policy, Send feedback by email, Open-source licences, and the GitHub mark with an external arrow. D8. |
+| 50 Privacy policy draft, 51 Open-source licences | Demonstrate linked content without pretending a policy is published. Policy text and its public address require review. Show the repository GPL-3.0 licence and proposed Archivo font notice. Return to About without losing the library. |
 
 The sidebar stays native in implementation. Shuffle all, Artists, Albums, Songs, Genres, Favorites, Last.fm, and existing playlists keep their roles. Settings remains a native separate window with the existing four tabs. The prototype shows it above the library to keep context visible on a phone. Album, artist, genre, and playlist detail drawers are the proposed presentation change. Nested details replace the contents of the same drawer, with the original library behind it.
 
@@ -85,7 +88,7 @@ Black and white primary pairs have ample contrast. Final implementation must mea
 
 These are recommendations to accept or change in review, not questions blocking this PR.
 
-1. **D1, product accent.** Use black for Lune, with white actions in dark mode. Keep the approved crescent icon exactly. Review Albums in both themes.
+1. **D1, product accent.** Use black for Lune, with black primary buttons and white text in both themes. Keep the approved crescent icon exactly. Review Albums in both themes.
 2. **D2, card treatment.** Use no container by default. Screen 01 compares it with a filled block and the 2px black outline with hard offset shadow. Filled surfaces remain for groups that need them, such as alerts and sheets.
 3. **D3, details.** Replace pushed album, artist, genre, and playlist details with drawers over the current collection. Keep the existing contents and actions. Nested selection reuses the drawer.
 4. **D4, queue.** Keep the existing sheet and drag handles. Move Done into the bottom footer. Keep playlist server order and its existing view-only sorting.
@@ -93,10 +96,12 @@ These are recommendations to accept or change in review, not questions blocking 
 6. **D6, forms and settings.** Keep one-screen server setup and the four current Settings tabs. Pin explicit flow actions at the bottom. Keep immediate playback and cache settings immediate, and preserve native certificate warnings.
 7. **D7, Last.fm.** Keep the existing four stats tabs with a restrained list and artwork treatment. Preserve distinct empty, unavailable, and retry states instead of introducing new analytics.
 
+8. **D8, About placement and destinations.** Add the standard native About Lune window under the Lune app menu and link it from Settings. Use the current source version 1.1, build 2, as the specimen. The description and creator link are ready for review. Feedback uses hello@sahilsaleem.com, the public contact address in the brand site source. No Lune privacy URL was found in the checked repository. The prototype uses a clearly labelled policy placeholder. Review the policy copy and destination before implementation. Do not publish a policy from this design specimen. Open-source licences includes the app licence and font notices. No support-payment link belongs in Lune.
+
 ## Verification and later implementation
 
 The capture runner is [capture.cjs](prototype/capture.cjs). With Playwright available to Node and Chromium installed, run `node docs/prototype/capture.cjs`. `NODE_PATH` can point to an external Playwright installation. `PLAYWRIGHT_CHROMIUM_EXECUTABLE` can select an existing Chromium executable. Google Fonts needs a network connection for the intended typography. The rest of the prototype has inline CSS, JavaScript, icons, and artwork and can be opened as a local file. Offline, system fonts remain readable.
 
-The runner captures each of the 47 states in light and dark, plus a 390 px phone index. It checks JavaScript errors, font availability, every index destination, phone fit, drawer return, search filtering, play and pause, keyboard queue reorder, and the simulated connection path. It also checks that image-led tiles have no background, padding, or border outside the three-option comparison. PNGs are browser design evidence only. Native layout, macOS material behaviour, media keys, live playback, certificate trust, server fallback, and real Last.fm authorization remain unproven by this work.
+The runner captures each of the 51 states in light and dark, plus a 390 px phone index. It checks JavaScript errors, font availability, every index destination, phone fit, drawer return, search filtering, play and pause, keyboard queue reorder, the simulated connection path, both About entry points, and the required About link order. It also checks that image-led tiles have no background, padding, or border outside the three-option comparison. PNGs are browser design evidence only. Native layout, macOS material behaviour, media keys, live playback, certificate trust, server fallback, and real Last.fm authorization remain unproven by this work.
 
 After design approval, implementation needs a separate scoped change and Mac verification. Preserve Keychain entries, UserDefaults keys, cache formats, Subsonic calls, scrobbling rules, certificate pinning, and saved display choices. No donation link belongs in this redesign. This PR stays open for design review.

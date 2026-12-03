@@ -19,13 +19,15 @@ const assert = require('node:assert/strict');
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.evaluate(() => document.fonts.check('900 38px Archivo')), true);
     const screens = await page.locator('#jump option').evaluateAll(options => options.map(o => o.value));
-    assert.equal(screens.length, 47);
+    assert.equal(screens.length, 51);
     fs.mkdirSync(path.join(__dirname, 'screens'), { recursive: true });
     for (const theme of ['light', 'dark']) {
       if (theme === 'dark') await page.locator('#theme').click();
       for (const screen of screens) {
         await page.selectOption('#jump', screen);
         assert.equal(await page.locator('#main').innerText().then(t => t.length > 0), true);
+        assert.equal(await page.locator('.eyebrow,.hand').count(), 0);
+        assert.equal(await page.locator('body').evaluate(body => [...body.querySelectorAll('*')].filter(el => el.closest('svg') === null).every(el => !getComputedStyle(el).fontFamily.includes('Gochi'))), true);
         if (screen !== 'cards') {
           const unboxed = await page.locator('.card').evaluateAll(tiles => tiles.every(tile => {
             const style = getComputedStyle(tile);
@@ -39,6 +41,13 @@ const assert = require('node:assert/strict');
       }
     }
     await page.locator('#theme').click();
+    await page.selectOption('#jump', 'app-menu');
+    await page.locator('.app-menu [data-go="about"]').click();
+    assert.equal(await page.locator('.about-window').count(), 1);
+    assert.deepEqual(await page.locator('.about-links').locator('a,button').allTextContents().then(labels => labels.map(x => x.trim())), ['Made by Sahil Saleem', 'Privacy policy', 'Send feedback', 'Open-source licences', 'GitHub ↗']);
+    await page.selectOption('#jump', 'settings');
+    await page.locator('.sheet [data-go="about"]').click();
+    assert.match(await page.locator('.about-window').innerText(), /Version 1.1 · Build 2/);
     await page.selectOption('#jump', 'artists');
     await page.locator('.main .card').first().click();
     assert.equal(await page.locator('.sheet').count(), 1);
@@ -73,7 +82,7 @@ const assert = require('node:assert/strict');
     await page.selectOption('#jump', 'cards');
     await page.screenshot({ path: path.join(__dirname, 'screens', 'phone-index-light.png'), fullPage: true });
     assert.deepEqual(errors, []);
-    console.log(`Passed: ${screens.length} states in two themes, 390px fit, drawer return, search, playback, queue reorder, connection flow. 95 PNGs.`);
+    console.log(`Passed: ${screens.length} states in two themes, 390px fit, drawer return, search, playback, queue reorder, connection flow. 103 PNGs.`);
   } finally {
     await browser.close();
   }
