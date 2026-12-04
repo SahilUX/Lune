@@ -1,5 +1,7 @@
 # Lune redesign 2026
 
+This redesign is a steer for the lead, not a spec. Take the recommended default on each decision tag, and polish beyond the prototype.
+
 Design proposal for review, 3 December 2026. This PR contains design files only. Implementation, builds, signing, and release work wait for approval.
 
 Open the [clickable prototype](prototype/index.html). Its index covers 51 screens and states. Each has [light and dark PNGs](prototype/screens), named `<screen>-<appearance>.png`. Start with **01 Card decision**, then **02 Albums**. The Mac window scales to fit a 390 px phone. **Zoom in** lets you inspect it at full size and pan. The surrounding review controls stay at phone size. This is a Mac app viewed on a phone, not a proposed iPhone app.
