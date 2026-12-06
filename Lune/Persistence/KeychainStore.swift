@@ -6,6 +6,7 @@ import os
 /// name and also the legacy UserDefaults key the secret used to live under.
 enum StoredSecret: String, CaseIterable, Sendable {
     case serverPassword
+    case serverAPIKey
     case lastfmSessionKey
 }
 

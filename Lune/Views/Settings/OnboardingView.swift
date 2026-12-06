@@ -68,10 +68,11 @@ struct OnboardingView: View {
         isConnecting = true
         error = ""
         let config = ServerConfig(url: serverURL, username: username)
-        await SubsonicClient.shared.configure(config: config, password: password)
+        let credential = SubsonicCredential.password(password)
+        await SubsonicClient.shared.configure(config: config, credential: credential)
         do {
             try await SubsonicClient.shared.ping()
-            library.saveServerConfig(config, password: password)
+            library.saveServerConfig(config, credential: credential)
             await library.loadLibrary()
         } catch let e {
             if let cert = e as? UntrustedCertificate {

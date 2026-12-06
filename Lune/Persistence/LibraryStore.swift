@@ -23,27 +23,44 @@ final class LibraryStore {
 
     // MARK: - Server Config
 
-    func saveServerConfig(_ config: ServerConfig, password: String) {
+    func saveServerConfig(_ config: ServerConfig, credential: SubsonicCredential) {
         serverConfig = config
         let data = try! JSONEncoder().encode(config)
         UserDefaults.standard.set(data, forKey: "serverConfig")
-        KeychainStore.store(password, for: .serverPassword)
-        Task { await SubsonicClient.shared.configure(config: config, password: password) }
+        switch credential {
+        case .password(let password):
+            KeychainStore.store(password, for: .serverPassword)
+            // Signing in with a password again drops any API key, so the password is used.
+            KeychainStore.store(nil, for: .serverAPIKey)
+        case .apiKey(let key):
+            // The saved password is left alone; an API key on file is what selects API key sign-in.
+            KeychainStore.store(key, for: .serverAPIKey)
+        }
+        Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
+    }
+
+    /// What the saved server signs in with: the API key when one is stored, otherwise the
+    /// password (every install made before API keys existed).
+    static func storedCredential() -> SubsonicCredential {
+        if let key = KeychainStore.value(for: .serverAPIKey), !key.isEmpty {
+            return .apiKey(key)
+        }
+        return .password(KeychainStore.value(for: .serverPassword) ?? "")
     }
 
     /// Points the client back at the saved server, e.g. after Settings tried other credentials.
     func restoreSavedServerConfig() {
         guard let config = serverConfig else { return }
-        let password = KeychainStore.value(for: .serverPassword) ?? ""
-        Task { await SubsonicClient.shared.configure(config: config, password: password) }
+        let credential = Self.storedCredential()
+        Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
     }
 
     private func loadServerConfig() {
         guard let data = UserDefaults.standard.data(forKey: "serverConfig"),
               let config = try? JSONDecoder().decode(ServerConfig.self, from: data) else { return }
         serverConfig = config
-        let password = KeychainStore.value(for: .serverPassword) ?? ""
-        Task { await SubsonicClient.shared.configure(config: config, password: password) }
+        let credential = Self.storedCredential()
+        Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
     }
 
     // MARK: - Library Loading
