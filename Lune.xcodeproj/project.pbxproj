@@ -46,6 +46,7 @@
 		CD1BED4E33F82069EB7A10AC /* Secrets.swift.template in Resources */ = {isa = PBXBuildFile; fileRef = 54F009DE2A7823521E013BE2 /* Secrets.swift.template */; };
 		CEC354F1EBD9614DC35A6400 /* NowPlayingBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4530BDD06B9E2F1A3ED0FC9E /* NowPlayingBar.swift */; };
 		DE226BAF2D0AF57EF527ACE4 /* SongListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A4E8A68C81277876327542 /* SongListView.swift */; };
+		EBA14E3C6E75C3509F7BFA3B /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A542425EE371AA0F3372477 /* AboutView.swift */; };
 		F641446DF4732B74EE888127 /* DurationFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7989C36D8988E4853441F1 /* DurationFormatter.swift */; };
 		FB2FC47EA7FCAD01EF8E8EB2 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A32AB6F3AF9B22D3280AEF /* ContentView.swift */; };
 		FC17C1FAC7034B42B8C3D7F3 /* PlayerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88AF59105D03679716D077AE /* PlayerEngine.swift */; };
@@ -58,6 +59,7 @@
 		139A207CD01A2538DFA3C2CD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		14B167E0D0513569E930B6C7 /* Song.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Song.swift; sourceTree = "<group>"; };
 		18DD0111D3FC8C3D81825AC2 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
+		1A542425EE371AA0F3372477 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		1FDCBA73F322582703584C65 /* Lune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lune.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2E1EDD2E607970BA8871521F /* SubsonicModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubsonicModels.swift; sourceTree = "<group>"; };
 		3AE8482A709E26AE3D63D064 /* Secrets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Secrets.swift; sourceTree = "<group>"; };
@@ -113,6 +115,7 @@
 		0F1046D7F71E21565AA9A73E /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				6391995B7697D939E26CE7A4 /* About */,
 				FE20EA04FEE094681E5406AD /* Library */,
 				9C824FA9037680C26ED1D74B /* NowPlaying */,
 				C8883FE037A415EADF9C7C91 /* Playlists */,
@@ -186,6 +189,14 @@
 				14B167E0D0513569E930B6C7 /* Song.swift */,
 			);
 			path = Models;
+			sourceTree = "<group>";
+		};
+		6391995B7697D939E26CE7A4 /* About */ = {
+			isa = PBXGroup;
+			children = (
+				1A542425EE371AA0F3372477 /* AboutView.swift */,
+			);
+			path = About;
 			sourceTree = "<group>";
 		};
 		6E763B94E4BDB63F4095FBCC /* Products */ = {
@@ -375,6 +386,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EBA14E3C6E75C3509F7BFA3B /* AboutView.swift in Sources */,
 				BD4AAA4602689F34D3F788C7 /* AlbumDetailView.swift in Sources */,
 				2EBBC8D7208B22B200D009BE /* AlbumGridView.swift in Sources */,
 				7957EBEEEC87151514C538F9 /* ArtistListView.swift in Sources */,
