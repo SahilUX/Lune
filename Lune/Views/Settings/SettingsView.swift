@@ -7,7 +7,7 @@ struct SettingsView: View {
     @State private var username = ""
     @State private var password = ""
     @State private var apiKey = ""
-    @State private var signInMethod: SignInMethod = .password
+    @State private var signInMethod: AuthMethod = .password
     @State private var isVerifying = false
     @State private var verifyMessage = ""
     @State private var verifySuccess = false
@@ -49,8 +49,8 @@ struct SettingsView: View {
                 TextField("Username", text: $username)
 
                 Picker("Sign in with", selection: $signInMethod) {
-                    Text("Password").tag(SignInMethod.password)
-                    Text("API key").tag(SignInMethod.apiKey)
+                    Text("Password").tag(AuthMethod.password)
+                    Text("API key").tag(AuthMethod.apiKey)
                 }
                 .pickerStyle(.segmented)
 
@@ -59,7 +59,7 @@ struct SettingsView: View {
                     SecureField("Password", text: $password)
                 case .apiKey:
                     SecureField("API key", text: $apiKey)
-                        .help("An OpenSubsonic API key (Navidrome 0.65 and later). Lune sends it instead of your password.")
+                        .help("An OpenSubsonic API key (Navidrome 0.65.0 and later). Lune sends it instead of your password.")
                 }
             }
 
@@ -96,7 +96,7 @@ struct SettingsView: View {
 
                 Button("Save") { save() }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!canSubmit)
+                    .disabled(!canSubmit || isVerifying)
             }
         }
         .formStyle(.grouped)
@@ -258,8 +258,7 @@ struct SettingsView: View {
             remoteURL = config.remoteURL ?? ""
             username = config.username
         }
-        // An API key on file means the server was saved with API key sign-in.
-        if case .apiKey = LibraryStore.storedCredential() { signInMethod = .apiKey }
+        if let config = library.serverConfig { signInMethod = config.signInMethod }
         prefillLastFM()
     }
 
@@ -285,7 +284,14 @@ struct SettingsView: View {
 
     private func save() {
         let config = ServerConfig(localURL: localURL, remoteURL: remoteURL, username: username)
-        library.saveServerConfig(config, credential: enteredCredential)
+        do {
+            try library.saveServerConfig(config, credential: enteredCredential)
+            verifyMessage = "Saved"
+            verifySuccess = true
+        } catch {
+            verifyMessage = "Couldn't save: \(error)"
+            verifySuccess = false
+        }
     }
 
     private func testConnection() async {
@@ -336,11 +342,6 @@ struct SettingsView: View {
         }
         lastfmIsAuthenticating = false
     }
-}
-
-enum SignInMethod {
-    case password
-    case apiKey
 }
 
 enum LastFMAuthStep {

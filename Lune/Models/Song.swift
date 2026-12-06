@@ -72,26 +72,38 @@ struct SearchResult: Codable {
     let songs: [Song]
 }
 
+/// How the saved server is signed in to. A config saved before API keys existed has no value
+/// and means `.password`.
+enum AuthMethod: String, Codable, Sendable {
+    case password
+    case apiKey
+}
+
 struct ServerConfig: Codable {
     let localURL: String?      // Local network URL (e.g., http://192.168.1.100:4533)
     let remoteURL: String?     // Remote URL (e.g., https://music.example.com)
     let username: String
-    // password retrieved from Keychain separately
+    // password or API key retrieved from Keychain separately
+    let authMethod: AuthMethod?   // nil (every config saved before API keys) means password
 
     // For backwards compatibility, support old `url` field
     var url: String { localURL ?? remoteURL ?? "" }
 
-    init(localURL: String? = nil, remoteURL: String? = nil, username: String) {
+    var signInMethod: AuthMethod { authMethod ?? .password }
+
+    init(localURL: String? = nil, remoteURL: String? = nil, username: String, authMethod: AuthMethod? = nil) {
         self.localURL = localURL?.trimmingCharacters(in: .whitespaces).isEmpty == true ? nil : localURL
         self.remoteURL = remoteURL?.trimmingCharacters(in: .whitespaces).isEmpty == true ? nil : remoteURL
         self.username = username
+        self.authMethod = authMethod
     }
 
     // Backwards compatibility: init with single url parameter
-    init(url: String, username: String) {
+    init(url: String, username: String, authMethod: AuthMethod? = nil) {
         let trimmed = url.trimmingCharacters(in: .whitespaces)
         self.localURL = trimmed.isEmpty ? nil : trimmed
         self.remoteURL = nil
         self.username = username
+        self.authMethod = authMethod
     }
 }

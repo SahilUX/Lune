@@ -331,6 +331,10 @@ enum APIError: LocalizedError {
             return .apiError(usedAPIKey
                 ? "This server doesn't support API key sign-in; use your password."
                 : "This server doesn't support this sign-in method.")
+        case 10 where usedAPIKey:
+            // A server without API key support doesn't know `apiKey`, so it reports the
+            // missing `u` parameter.
+            return .apiError("This server doesn't support API key sign-in; use your password.")
         case 43:
             return .apiError("The server received more than one sign-in method. Update Lune and try again.")
         case 44:

@@ -5,6 +5,8 @@ struct OnboardingView: View {
     @State private var serverURL = ""
     @State private var username = ""
     @State private var password = ""
+    @State private var apiKey = ""
+    @State private var signInMethod: AuthMethod = .password
     @State private var isConnecting = false
     @State private var error = ""
     @State private var untrustedCertificate: UntrustedCertificate?
@@ -29,8 +31,20 @@ struct OnboardingView: View {
                     .textContentType(.URL)
                 TextField("Username", text: $username)
                     .textFieldStyle(.roundedBorder)
-                SecureField("Password", text: $password)
-                    .textFieldStyle(.roundedBorder)
+                Picker("Sign in with", selection: $signInMethod) {
+                    Text("Password").tag(AuthMethod.password)
+                    Text("API key").tag(AuthMethod.apiKey)
+                }
+                .pickerStyle(.segmented)
+                switch signInMethod {
+                case .password:
+                    SecureField("Password", text: $password)
+                        .textFieldStyle(.roundedBorder)
+                case .apiKey:
+                    SecureField("API key", text: $apiKey)
+                        .textFieldStyle(.roundedBorder)
+                        .help("An OpenSubsonic API key (Navidrome 0.65.0 and later). Lune sends it instead of your password.")
+                }
             }
             .frame(maxWidth: 360)
 
@@ -53,7 +67,7 @@ struct OnboardingView: View {
                 .frame(width: 120, height: 36)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(serverURL.isEmpty || username.isEmpty || password.isEmpty || isConnecting)
+            .disabled(serverURL.isEmpty || username.isEmpty || enteredSecret.isEmpty || isConnecting)
 
             Spacer()
         }
@@ -64,15 +78,17 @@ struct OnboardingView: View {
         }
     }
 
+    private var enteredSecret: String { signInMethod == .apiKey ? apiKey : password }
+
     private func connect() async {
         isConnecting = true
         error = ""
         let config = ServerConfig(url: serverURL, username: username)
-        let credential = SubsonicCredential.password(password)
+        let credential: SubsonicCredential = signInMethod == .apiKey ? .apiKey(apiKey) : .password(password)
         await SubsonicClient.shared.configure(config: config, credential: credential)
         do {
             try await SubsonicClient.shared.ping()
-            library.saveServerConfig(config, credential: credential)
+            try library.saveServerConfig(config, credential: credential)
             await library.loadLibrary()
         } catch let e {
             if let cert = e as? UntrustedCertificate {

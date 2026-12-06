@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 @Observable
 @MainActor
@@ -17,41 +18,64 @@ final class LibraryStore {
     var isLoading = false
     var error: String?
 
+    private static let log = Logger(subsystem: "com.sahil.lune", category: "LibraryStore")
+
     private init() {
         loadServerConfig()
     }
 
     // MARK: - Server Config
 
-    func saveServerConfig(_ config: ServerConfig, credential: SubsonicCredential) {
-        serverConfig = config
-        let data = try! JSONEncoder().encode(config)
-        UserDefaults.standard.set(data, forKey: "serverConfig")
+    /// Writes the secret to the Keychain first. Only when that works is the config saved and
+    /// the client pointed at it, so a failed save leaves the previous working setup in place.
+    func saveServerConfig(_ entered: ServerConfig, credential: SubsonicCredential) throws {
+        let defaults = UserDefaults.standard
+        // The sign-in method saved with the config always matches the credential being saved.
+        let method: AuthMethod
+        switch credential {
+        case .password: method = .password
+        case .apiKey: method = .apiKey
+        }
+        let config = ServerConfig(localURL: entered.localURL, remoteURL: entered.remoteURL,
+                                  username: entered.username, authMethod: method)
         switch credential {
         case .password(let password):
-            KeychainStore.store(password, for: .serverPassword)
-            // Signing in with a password again drops any API key, so the password is used.
-            KeychainStore.store(nil, for: .serverAPIKey)
+            try KeychainStore.set(password, for: .serverPassword)
+            defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
+            // The config now says "password", so a leftover API key is unused. Clearing it is
+            // tidy-up, not a requirement.
+            do {
+                try KeychainStore.delete(.serverAPIKey)
+            } catch {
+                Self.log.error("Couldn't remove the old API key: \(String(describing: error), privacy: .public)")
+            }
         case .apiKey(let key):
-            // The saved password is left alone; an API key on file is what selects API key sign-in.
-            KeychainStore.store(key, for: .serverAPIKey)
+            // The saved password is left alone.
+            try KeychainStore.set(key, for: .serverAPIKey)
+            defaults.removeObject(forKey: StoredSecret.serverAPIKey.rawValue)
         }
+        let data = try JSONEncoder().encode(config)
+        defaults.set(data, forKey: "serverConfig")
+        serverConfig = config
         Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
     }
 
-    /// What the saved server signs in with: the API key when one is stored, otherwise the
-    /// password (every install made before API keys existed).
-    static func storedCredential() -> SubsonicCredential {
-        if let key = KeychainStore.value(for: .serverAPIKey), !key.isEmpty {
-            return .apiKey(key)
+    /// What a saved server signs in with. Only `authMethod` decides, so a stale item in the
+    /// Keychain never switches the mode. Configs saved before API keys existed have no
+    /// `authMethod` and use the password, as they always did.
+    static func credential(for config: ServerConfig) -> SubsonicCredential {
+        switch config.signInMethod {
+        case .password:
+            return .password(KeychainStore.value(for: .serverPassword) ?? "")
+        case .apiKey:
+            return .apiKey(KeychainStore.value(for: .serverAPIKey) ?? "")
         }
-        return .password(KeychainStore.value(for: .serverPassword) ?? "")
     }
 
     /// Points the client back at the saved server, e.g. after Settings tried other credentials.
     func restoreSavedServerConfig() {
         guard let config = serverConfig else { return }
-        let credential = Self.storedCredential()
+        let credential = Self.credential(for: config)
         Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
     }
 
@@ -59,7 +83,7 @@ final class LibraryStore {
         guard let data = UserDefaults.standard.data(forKey: "serverConfig"),
               let config = try? JSONDecoder().decode(ServerConfig.self, from: data) else { return }
         serverConfig = config
-        let credential = Self.storedCredential()
+        let credential = Self.credential(for: config)
         Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
     }
 

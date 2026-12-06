@@ -163,9 +163,15 @@ final class PinningSessionDelegate: NSObject, URLSessionDelegate, @unchecked Sen
 
 enum TrustedSession {
     /// Use this for every request to the user's server instead of `URLSession.shared`.
-    static let shared = URLSession(
-        configuration: .default,
-        delegate: PinningSessionDelegate(),
-        delegateQueue: nil
-    )
+    static let shared: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        // Request URLs can carry the API key, and the shared URL cache writes them to disk
+        // (Cache.db). ImageCache and TrackCache already keep what Lune needs on disk.
+        configuration.urlCache = nil
+        return URLSession(
+            configuration: configuration,
+            delegate: PinningSessionDelegate(),
+            delegateQueue: nil
+        )
+    }()
 }

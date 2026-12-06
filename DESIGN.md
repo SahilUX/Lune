@@ -254,7 +254,7 @@ struct Playlist: Identifiable, Codable {
 
 ## 5. Settings
 
-Stored in `UserDefaults` (non-sensitive) and Keychain (password):
+Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key if you sign in with one):
 
 | Setting | Storage | Default |
 |---|---|---|
