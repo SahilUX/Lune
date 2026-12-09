@@ -45,7 +45,7 @@ The DMG is signed with a Developer ID certificate and notarized by Apple, so it 
 
 1. Open Settings > Server
 2. Enter your local and/or remote Navidrome/Subsonic server URLs
-3. Add your username and password
+3. Add your username and either your password or an OpenSubsonic API key (Navidrome 0.65.0 and later)
 4. Click "Test Connection" to verify
 5. Click "Save"
 

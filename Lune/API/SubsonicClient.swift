@@ -2,22 +2,42 @@ import Foundation
 import CryptoKit
 import os
 
+/// How requests prove who is asking. A password is sent as the classic salted token
+/// (`u`, `t`, `s`); an OpenSubsonic API key is sent alone as `apiKey`.
+enum SubsonicCredential: Sendable {
+    case password(String)
+    case apiKey(String)
+}
+
 // Sendable value type used in nonisolated URL-building paths
 struct SubsonicURLBuilder: Sendable {
     let serverURL: String
     let username: String
-    let password: String
+    let credential: SubsonicCredential
     let apiVersion = "1.16.1"
     let clientName = "Lune"
 
+    var usesAPIKey: Bool {
+        if case .apiKey = credential { return true }
+        return false
+    }
+
     func buildURL(endpoint: String, params: [URLQueryItem] = []) throws -> URL {
         guard var components = URLComponents(string: serverURL) else { throw APIError.invalidURL }
-        let salt = "ln\(Int.random(in: 100000...999999))"
-        let token = md5(password + salt)
-        let auth = [
-            URLQueryItem(name: "u", value: username),
-            URLQueryItem(name: "t", value: token),
-            URLQueryItem(name: "s", value: salt),
+        var auth: [URLQueryItem]
+        switch credential {
+        case .password(let password):
+            let salt = "ln\(Int.random(in: 100000...999999))"
+            auth = [
+                URLQueryItem(name: "u", value: username),
+                URLQueryItem(name: "t", value: md5(password + salt)),
+                URLQueryItem(name: "s", value: salt),
+            ]
+        case .apiKey(let key):
+            // The spec forbids sending u, t, s or p alongside apiKey (the server answers 43).
+            auth = [URLQueryItem(name: "apiKey", value: key)]
+        }
+        auth += [
             URLQueryItem(name: "v", value: apiVersion),
             URLQueryItem(name: "c", value: clientName),
             URLQueryItem(name: "f", value: "json"),
@@ -54,15 +74,15 @@ actor SubsonicClient {
     /// While on the remote endpoint, how long to wait before probing the local one again.
     private static let localRetryInterval: TimeInterval = 300
 
-    func configure(config: ServerConfig, password: String) {
+    func configure(config: ServerConfig, credential: SubsonicCredential) {
         // Try local URL first, fall back to remote
         let primaryURL = config.localURL ?? config.remoteURL ?? ""
-        let primaryBuilder = SubsonicURLBuilder(serverURL: primaryURL, username: config.username, password: password)
+        let primaryBuilder = SubsonicURLBuilder(serverURL: primaryURL, username: config.username, credential: credential)
 
         // Store remote builder for fallback if local is available
         let remoteBuilder: SubsonicURLBuilder? = {
             guard let remoteURL = config.remoteURL, remoteURL != primaryURL else { return nil }
-            return SubsonicURLBuilder(serverURL: remoteURL, username: config.username, password: password)
+            return SubsonicURLBuilder(serverURL: remoteURL, username: config.username, credential: credential)
         }()
 
         // Cached files are keyed by this, so two servers that reuse an ID never share an entry.
@@ -147,7 +167,10 @@ actor SubsonicClient {
         }
         let envelope = try JSONDecoder().decode(SubsonicEnvelope<T>.self, from: data)
         guard envelope.subsonicResponse.status == "ok" else {
-            throw APIError.apiError(envelope.subsonicResponse.error?.message ?? "Unknown error")
+            if let error = envelope.subsonicResponse.error {
+                throw APIError.fromServer(code: error.code, message: error.message, endpoint: endpoint, usedAPIKey: builder.usesAPIKey)
+            }
+            throw APIError.apiError("Unknown error")
         }
         guard let result = envelope.subsonicResponse.data else { throw APIError.decodingError }
         return result
@@ -295,6 +318,32 @@ enum APIError: LocalizedError {
     case httpError(Int)
     case apiError(String)
     case decodingError
+
+    /// Subsonic's sign-in errors (40 to 44) get a readable message; any other code keeps
+    /// the server's own text.
+    static func fromServer(code: Int, message: String, endpoint: String, usedAPIKey: Bool) -> APIError {
+        switch code {
+        case 40:
+            return .apiError(usedAPIKey ? "The server rejected the sign-in." : "Wrong username or password.")
+        case 41:
+            return .apiError("This server doesn't accept token sign-in for this account. Try an API key instead.")
+        case 42:
+            return .apiError(usedAPIKey
+                ? "This server doesn't support API key sign-in; use your password."
+                : "This server doesn't support this sign-in method.")
+        case 10 where usedAPIKey && endpoint == "ping":
+            // A server without API key support doesn't know `apiKey`, so the sign-in check
+            // (ping) reports the missing `u` parameter. Elsewhere, error 10 is a real
+            // missing parameter and keeps the server's text.
+            return .apiError("This server doesn't support API key sign-in; use your password.")
+        case 43:
+            return .apiError("The server received more than one sign-in method. Update Lune and try again.")
+        case 44:
+            return .apiError("The API key isn't valid.")
+        default:
+            return .apiError(message)
+        }
+    }
 
     var errorDescription: String? {
         switch self {

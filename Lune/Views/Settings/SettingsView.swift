@@ -7,6 +7,8 @@ struct SettingsView: View {
     @State private var remoteURL = ""
     @State private var username = ""
     @State private var password = ""
+    @State private var apiKey = ""
+    @State private var signInMethod: AuthMethod = .password
     @State private var isVerifying = false
     @State private var verifyMessage = ""
     @State private var verifySuccess = false
@@ -58,7 +60,20 @@ struct SettingsView: View {
                     .help("Remote address (fallback if local unavailable)")
 
                 TextField("Username", text: $username)
-                SecureField("Password", text: $password)
+
+                Picker("Sign in with", selection: $signInMethod) {
+                    Text("Password").tag(AuthMethod.password)
+                    Text("API key").tag(AuthMethod.apiKey)
+                }
+                .pickerStyle(.segmented)
+
+                switch signInMethod {
+                case .password:
+                    SecureField("Password", text: $password)
+                case .apiKey:
+                    SecureField("API key", text: $apiKey)
+                        .help("An OpenSubsonic API key (Navidrome 0.65.0 and later). Lune sends it instead of your password.")
+                }
             }
 
             if !trustedHosts.isEmpty {
@@ -80,7 +95,7 @@ struct SettingsView: View {
                 Button("Test Connection") {
                     Task { await testConnection() }
                 }
-                .disabled((localURL.isEmpty && remoteURL.isEmpty) || username.isEmpty || password.isEmpty || isVerifying)
+                .disabled(!canSubmit || isVerifying)
 
                 if isVerifying { ProgressView().scaleEffect(0.6) }
 
@@ -94,7 +109,7 @@ struct SettingsView: View {
 
                 Button("Save") { save() }
                     .buttonStyle(.borderedProminent)
-                    .disabled((localURL.isEmpty && remoteURL.isEmpty) || username.isEmpty || password.isEmpty)
+                    .disabled(!canSubmit || isVerifying)
             }
         }
         .formStyle(.grouped)
@@ -256,6 +271,7 @@ struct SettingsView: View {
             remoteURL = config.remoteURL ?? ""
             username = config.username
         }
+        if let config = library.serverConfig { signInMethod = config.signInMethod }
         prefillLastFM()
     }
 
@@ -264,9 +280,31 @@ struct SettingsView: View {
         lastfmToken = ""
     }
 
+    private var enteredCredential: SubsonicCredential {
+        switch signInMethod {
+        case .password: return .password(password)
+        case .apiKey: return .apiKey(apiKey)
+        }
+    }
+
+    private var canSubmit: Bool {
+        guard !(localURL.isEmpty && remoteURL.isEmpty), !username.isEmpty else { return false }
+        switch signInMethod {
+        case .password: return !password.isEmpty
+        case .apiKey: return !apiKey.isEmpty
+        }
+    }
+
     private func save() {
         let config = ServerConfig(localURL: localURL, remoteURL: remoteURL, username: username)
-        library.saveServerConfig(config, password: password)
+        do {
+            try library.saveServerConfig(config, credential: enteredCredential)
+            verifyMessage = "Saved"
+            verifySuccess = true
+        } catch {
+            verifyMessage = "Couldn't save: \(error.localizedDescription)"
+            verifySuccess = false
+        }
     }
 
     private func testConnection() async {
@@ -276,7 +314,7 @@ struct SettingsView: View {
         // The test points the shared client at whatever is typed here; put the saved server
         // back afterwards so closing Settings without saving doesn't leave bad credentials live.
         defer { library.restoreSavedServerConfig() }
-        await SubsonicClient.shared.configure(config: config, password: password)
+        await SubsonicClient.shared.configure(config: config, credential: enteredCredential)
         do {
             try await SubsonicClient.shared.ping()
             verifyMessage = "Connected"

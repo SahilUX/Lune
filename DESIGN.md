@@ -254,13 +254,15 @@ struct Playlist: Identifiable, Codable {
 
 ## 5. Settings
 
-Stored in `UserDefaults` (non-sensitive) and Keychain (password):
+Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key if you sign in with one):
 
 | Setting | Storage | Default |
 |---|---|---|
 | Server URL | UserDefaults | — |
 | Username | UserDefaults | — |
 | Password | Keychain | — |
+| Sign-in method | UserDefaults (`serverConfig.authMethod`) | Password |
+| API key | Keychain (`serverAPIKey`) | — |
 | Stream quality (bitrate cap) | UserDefaults | Original |
 | Cache size limit | UserDefaults | 2 GB |
 | Menu bar player enabled | UserDefaults | false |

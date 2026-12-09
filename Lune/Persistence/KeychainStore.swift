@@ -6,12 +6,23 @@ import os
 /// name and also the legacy UserDefaults key the secret used to live under.
 enum StoredSecret: String, CaseIterable, Sendable {
     case serverPassword
+    case serverAPIKey
     case lastfmSessionKey
 }
 
-enum KeychainError: Error, CustomStringConvertible {
+enum KeychainError: LocalizedError, CustomStringConvertible {
     case unexpectedStatus(OSStatus)
     case readBackMismatch
+
+    var errorDescription: String? {
+        switch self {
+        case .unexpectedStatus(let status):
+            let message = SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
+            return "The Keychain refused the change (\(message))."
+        case .readBackMismatch:
+            return "The Keychain didn't keep the value that was written."
+        }
+    }
 
     var description: String {
         switch self {
