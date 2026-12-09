@@ -302,7 +302,7 @@ struct SettingsView: View {
             verifyMessage = "Saved"
             verifySuccess = true
         } catch {
-            verifyMessage = "Couldn't save: \(error)"
+            verifyMessage = "Couldn't save: \(error.localizedDescription)"
             verifySuccess = false
         }
     }

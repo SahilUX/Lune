@@ -91,6 +91,21 @@ struct ServerConfig: Codable {
 
     var signInMethod: AuthMethod { authMethod ?? .password }
 
+    private enum CodingKeys: String, CodingKey {
+        case localURL, remoteURL, username, authMethod
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        localURL = try container.decodeIfPresent(String.self, forKey: .localURL)
+        remoteURL = try container.decodeIfPresent(String.self, forKey: .remoteURL)
+        username = try container.decode(String.self, forKey: .username)
+        // An unknown or malformed value (say, from a newer build) means password; it must
+        // never make the whole saved server fail to load.
+        let raw = (try? container.decodeIfPresent(String.self, forKey: .authMethod)) ?? nil
+        authMethod = raw.flatMap(AuthMethod.init(rawValue:)) ?? (raw == nil ? nil : .password)
+    }
+
     init(localURL: String? = nil, remoteURL: String? = nil, username: String, authMethod: AuthMethod? = nil) {
         self.localURL = localURL?.trimmingCharacters(in: .whitespaces).isEmpty == true ? nil : localURL
         self.remoteURL = remoteURL?.trimmingCharacters(in: .whitespaces).isEmpty == true ? nil : remoteURL

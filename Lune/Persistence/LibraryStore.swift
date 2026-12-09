@@ -26,8 +26,9 @@ final class LibraryStore {
 
     // MARK: - Server Config
 
-    /// Writes the secret to the Keychain first. Only when that works is the config saved and
-    /// the client pointed at it, so a failed save leaves the previous working setup in place.
+    /// Saves in an order that keeps the old setup working if any step fails: the new secret
+    /// goes to the Keychain, then the config to UserDefaults, and only then is the credential
+    /// the new config no longer uses removed. Nothing is reconfigured until all of that works.
     func saveServerConfig(_ entered: ServerConfig, credential: SubsonicCredential) throws {
         let defaults = UserDefaults.standard
         // The sign-in method saved with the config always matches the credential being saved.
@@ -38,26 +39,47 @@ final class LibraryStore {
         }
         let config = ServerConfig(localURL: entered.localURL, remoteURL: entered.remoteURL,
                                   username: entered.username, authMethod: method)
+        let data = try JSONEncoder().encode(config)  // before any write, so it can't fail midway
+
+        // 1. The new secret.
         switch credential {
         case .password(let password):
             try KeychainStore.set(password, for: .serverPassword)
-            defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
-            // The config now says "password", so a leftover API key is unused. Clearing it is
-            // tidy-up, not a requirement.
-            do {
-                try KeychainStore.delete(.serverAPIKey)
-            } catch {
-                Self.log.error("Couldn't remove the old API key: \(String(describing: error), privacy: .public)")
-            }
         case .apiKey(let key):
-            // The saved password is left alone.
             try KeychainStore.set(key, for: .serverAPIKey)
-            defaults.removeObject(forKey: StoredSecret.serverAPIKey.rawValue)
         }
-        let data = try JSONEncoder().encode(config)
+
+        // 2. The config.
+        let previous = serverConfig
         defaults.set(data, forKey: "serverConfig")
         serverConfig = config
+
+        // 3. Clean-up. The config is already saved, so a failure here is logged, not thrown.
+        switch credential {
+        case .password:
+            defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
+            Self.removeSecret(.serverAPIKey)  // unused now that the config says "password"
+        case .apiKey:
+            defaults.removeObject(forKey: StoredSecret.serverAPIKey.rawValue)
+            // Same server and username: keep the password so the user can switch back.
+            // Otherwise drop it, so an older build can't send it to the wrong server.
+            let sameServer = previous.map {
+                $0.localURL == config.localURL && $0.remoteURL == config.remoteURL && $0.username == config.username
+            } ?? false
+            if !sameServer {
+                Self.removeSecret(.serverPassword)
+                defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
+            }
+        }
         Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
+    }
+
+    private static func removeSecret(_ secret: StoredSecret) {
+        do {
+            try KeychainStore.delete(secret)
+        } catch {
+            log.error("Couldn't remove \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// What a saved server signs in with. Only `authMethod` decides, so a stale item in the

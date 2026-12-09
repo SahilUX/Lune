@@ -8,6 +8,9 @@ struct LuneApp: App {
     init() {
         // Before anything reads a secret.
         KeychainStore.migrateFromUserDefaults()
+        // Older builds let URLSession cache signed request URLs in Cache.db. Lune keeps its own
+        // image and track caches and no longer uses the shared URL cache, so empty it.
+        Task.detached(priority: .utility) { URLCache.shared.removeAllCachedResponses() }
         _libraryStore = State(initialValue: LibraryStore.shared)
     }
 

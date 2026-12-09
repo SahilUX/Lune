@@ -168,7 +168,7 @@ actor SubsonicClient {
         let envelope = try JSONDecoder().decode(SubsonicEnvelope<T>.self, from: data)
         guard envelope.subsonicResponse.status == "ok" else {
             if let error = envelope.subsonicResponse.error {
-                throw APIError.fromServer(code: error.code, message: error.message, usedAPIKey: builder.usesAPIKey)
+                throw APIError.fromServer(code: error.code, message: error.message, endpoint: endpoint, usedAPIKey: builder.usesAPIKey)
             }
             throw APIError.apiError("Unknown error")
         }
@@ -321,7 +321,7 @@ enum APIError: LocalizedError {
 
     /// Subsonic's sign-in errors (40 to 44) get a readable message; any other code keeps
     /// the server's own text.
-    static func fromServer(code: Int, message: String, usedAPIKey: Bool) -> APIError {
+    static func fromServer(code: Int, message: String, endpoint: String, usedAPIKey: Bool) -> APIError {
         switch code {
         case 40:
             return .apiError(usedAPIKey ? "The server rejected the sign-in." : "Wrong username or password.")
@@ -331,9 +331,10 @@ enum APIError: LocalizedError {
             return .apiError(usedAPIKey
                 ? "This server doesn't support API key sign-in; use your password."
                 : "This server doesn't support this sign-in method.")
-        case 10 where usedAPIKey:
-            // A server without API key support doesn't know `apiKey`, so it reports the
-            // missing `u` parameter.
+        case 10 where usedAPIKey && endpoint == "ping":
+            // A server without API key support doesn't know `apiKey`, so the sign-in check
+            // (ping) reports the missing `u` parameter. Elsewhere, error 10 is a real
+            // missing parameter and keeps the server's text.
             return .apiError("This server doesn't support API key sign-in; use your password.")
         case 43:
             return .apiError("The server received more than one sign-in method. Update Lune and try again.")

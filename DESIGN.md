@@ -261,6 +261,8 @@ Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key i
 | Server URL | UserDefaults | — |
 | Username | UserDefaults | — |
 | Password | Keychain | — |
+| Sign-in method | UserDefaults (`serverConfig.authMethod`) | Password |
+| API key | Keychain (`serverAPIKey`) | — |
 | Stream quality (bitrate cap) | UserDefaults | Original |
 | Cache size limit | UserDefaults | 2 GB |
 | Menu bar player enabled | UserDefaults | false |
