@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(\.openWindow) private var openWindow
     @Environment(LibraryStore.self) private var library
     @State private var localURL = ""
     @State private var remoteURL = ""
@@ -20,13 +21,25 @@ struct SettingsView: View {
     @State private var cacheBytes: Int64 = 0
 
     var body: some View {
-        TabView {
-            serverTab.tabItem { Label("Server", systemImage: "server.rack") }
-            playbackTab.tabItem { Label("Playback", systemImage: "speaker.wave.2") }
-            cacheTab.tabItem { Label("Cache", systemImage: "internaldrive") }
-            lastfmTab.tabItem { Label("Last.fm", systemImage: "dot.radiowaves.left.and.right") }
+        VStack(spacing: 0) {
+            TabView {
+                serverTab.tabItem { Label("Server", systemImage: "server.rack") }
+                playbackTab.tabItem { Label("Playback", systemImage: "speaker.wave.2") }
+                cacheTab.tabItem { Label("Cache", systemImage: "internaldrive") }
+                lastfmTab.tabItem { Label("Last.fm", systemImage: "dot.radiowaves.left.and.right") }
+            }
+            .frame(height: 340)
+
+            HStack {
+                Spacer()
+                Button("About Lune") { openWindow(id: AboutWindow.id) }
+                    .buttonStyle(.link)
+                    .accessibilityHint("Opens the About Lune window")
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
         }
-        .frame(width: 520, height: 340)
+        .frame(width: 520)
         .onAppear { prefill() }
         .task { cacheBytes = await TrackCache.shared.totalBytes() }
         .certificateTrustPrompt($untrustedCertificate) {
