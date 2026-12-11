@@ -5,7 +5,6 @@ struct SongListView: View {
     @Environment(PlayerEngine.self) private var player
     @State private var searchText = ""
     @State private var sortOrder = SongSortOrder.title
-    @State private var selectedIds: Set<String> = []
 
     /// The filtered, sorted list. Computed when its inputs change, not on every render:
     /// sorting a big library on each body evaluation made the view stall.
@@ -32,139 +31,186 @@ struct SongListView: View {
                 $0.artist.localizedCaseInsensitiveContains(searchText)
             }
         }
-        switch sortOrder {
-        case .title:    songs = result.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        case .artist:   songs = result.sorted { $0.artist.localizedCaseInsensitiveCompare($1.artist) == .orderedAscending }
-        case .album:    songs = result.sorted { $0.album.localizedCaseInsensitiveCompare($1.album) == .orderedAscending }
-        case .duration: songs = result.sorted { $0.duration < $1.duration }
-        }
+        songs = SongSortOrder.sorted(result, by: sortOrder)
+    }
+
+    private var subtitle: String {
+        if library.isLoading && library.songs.isEmpty { return "Loading your library" }
+        return library.songs.count == 1 ? "1 song" : "\(library.songs.count) songs"
     }
 
     var body: some View {
-        List {
-            if songs.isEmpty && library.isLoading {
-                ForEach(0..<10, id: \.self) { _ in
-                    SkeletonSongRow()
+        LibraryPage(title: "Songs", subtitle: subtitle) {
+            HStack(spacing: 10) {
+                LuneSearchField(prompt: "Search songs", text: $searchText)
+                SongSortMenu(sortOrder: $sortOrder)
+                Button {
+                    player.play(songs: songs, startingAt: 0)
+                } label: {
+                    Label("Play all", systemImage: "play.fill")
                 }
+                .buttonStyle(LunePrimaryButtonStyle(fullWidth: false))
+                .fixedSize()
+                .disabled(songs.isEmpty)
+            }
+        } content: {
+            if songs.isEmpty && library.isLoading {
+                SkeletonRows(count: 10)
+            } else if songs.isEmpty {
+                LibraryEmptyLine(text: searchText.isEmpty ? "No songs on this server yet." : "No songs match that search.")
             } else {
-                ForEach(songs) { song in
-                    SongRow(song: song, showAlbum: true, collection: songs)
+                LazyVStack(spacing: 0) {
+                    ForEach(songs) { song in
+                        SongRow(song: song, showAlbum: true, collection: songs)
+                    }
                 }
             }
         }
-        .listStyle(.plain)
         .task(id: inputs) {
             // Let typing settle before re-filtering a large library.
             if !searchText.isEmpty { try? await Task.sleep(for: .milliseconds(150)) }
             guard !Task.isCancelled else { return }
             recompute()
         }
-        .navigationTitle("Songs")
-        .searchable(text: $searchText, prompt: "Search songs")
-        .toolbar {
-            ToolbarItem {
-                Button { player.play(songs: songs, startingAt: 0) } label: {
-                    Label("Play All", systemImage: "play.fill")
-                }
-                .buttonStyle(.borderedProminent)
-            }
-            ToolbarItem { SongSortMenu(sortOrder: $sortOrder) }
-        }
     }
 }
 
+/// One roomy row per song: title, one line of detail, duration, and favourite state. The other
+/// commands (play now, add to queue, add to a playlist) are in the row's menu and on right-click.
 struct SongRow: View {
     let song: Song
     var showAlbum: Bool = true
     /// The list this row is shown in, in display order. Tapping the row plays it from here,
     /// so the queue is the album/playlist on screen rather than just this one song.
     var collection: [Song]? = nil
+    /// The number in the leading column. Albums show the track number; a playlist passes the
+    /// row's position, which stays distinct when the same song is in it twice.
+    var number: Int? = nil
+    /// This row's index in `collection`, for lists that can hold the same song more than once.
+    var position: Int? = nil
     @Environment(PlayerEngine.self) private var player
     @Environment(LibraryStore.self) private var library
+    @Environment(DrawerModel.self) private var drawer
+    @Environment(\.isInDrawer) private var isInDrawer
+    @State private var isHovered = false
 
     var isPlaying: Bool { player.currentSongID == song.id }
 
-    var body: some View {
-        HStack(spacing: 10) {
-            // Album art thumbnail
-            AsyncArtwork(coverArtId: song.coverArtId, size: 80, cornerRadius: 4)
-                .frame(width: 40, height: 40)
-                .shadow(radius: 2)
+    private var detail: String {
+        showAlbum ? "\(song.artist) · \(song.album)" : song.artist
+    }
 
+    var body: some View {
+        HStack(spacing: 12) {
             Group {
                 if isPlaying {
                     Image(systemName: "waveform")
                         .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(LuneColor.ink)
+                        .accessibilityLabel("Now playing")
                 } else {
-                    Text(song.trackNumber.map(String.init) ?? "·")
-                        .foregroundStyle(.tertiary)
+                    Text((number ?? song.trackNumber).map(String.init) ?? "·")
+                        .foregroundStyle(LuneColor.inkMuted)
+                        .monospacedDigit()
                 }
             }
-            .frame(width: 20, alignment: .trailing)
-            .font(.caption)
+            .font(LuneFont.meta)
+            .frame(width: 22, alignment: .trailing)
 
-            VStack(alignment: .leading, spacing: 2) {
+            AsyncArtwork(coverArtId: song.coverArtId, size: 120)
+                .frame(width: 40, height: 40)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
                 Text(song.title)
-                    .font(.body)
-                    .foregroundStyle(isPlaying ? Color.accentColor : Color.primary)
+                    .font(isPlaying ? LuneFont.bodyStrong : LuneFont.body)
+                    .foregroundStyle(LuneColor.ink)
                     .lineLimit(1)
-                if showAlbum {
-                    Text("\(song.artist) — \(song.album)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                } else {
-                    Text(song.artist)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text(detail)
+                    .font(LuneFont.meta)
+                    .foregroundStyle(LuneColor.inkMuted)
+                    .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 12)
 
             Text(song.formattedDuration)
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+                .font(LuneFont.meta)
+                .foregroundStyle(LuneColor.inkMuted)
                 .monospacedDigit()
-                .frame(width: 40, alignment: .trailing)
+                .frame(width: 44, alignment: .trailing)
 
-            Button(action: { player.enqueue(songs: [song]) }) {
-                Image(systemName: "text.badge.plus")
-                    .font(.body)
-                    .foregroundStyle(.primary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Add to Queue")
-
+            // A list row carries no inline actions (brand rule 1e.2): the heart shows as a mark when the
+            // song is a favorite and becomes a toggle on hover. The rest live in the context menu.
             HeartButton(song: song)
+                .frame(width: 28, height: 28)
+                .opacity(song.isStarred || isHovered ? 1 : 0)
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 8)
+        .background(
+            RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous)
+                .fill(isHovered ? LuneColor.fill : .clear)
+        )
+        .padding(.horizontal, -8)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .onTapGesture { playFromHere() }
+        .contextMenu { commands }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isPlaying ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(named: "Play") { playFromHere() }
+        .accessibilityAction(named: "Add to Queue") { player.enqueue(songs: [song]) }
+    }
 
-            if !library.playlists.isEmpty {
-                Menu {
-                    ForEach(library.playlists) { playlist in
-                        Button(playlist.name) {
-                            Task {
-                                try? await SubsonicClient.shared.updatePlaylist(id: playlist.id, songIdsToAdd: [song.id])
-                            }
-                        }
-                    }
-                } label: {
-                    Image(systemName: "plus.circle")
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
+    @ViewBuilder
+    private var commands: some View {
+        Button("Play Now") { playFromHere() }
+        Button("Add to Queue") { player.enqueue(songs: [song]) }
+        if album != nil || artist != nil {
+            Divider()
+            if let album {
+                Button("Show Album") { drawer.show(.album(album), fromDrawer: isInDrawer) }
+            }
+            if let artist {
+                Button("Show Artist") { drawer.show(.artist(artist), fromDrawer: isInDrawer) }
             }
         }
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if let collection, let index = collection.firstIndex(where: { $0.id == song.id }) {
-                player.play(songs: collection, startingAt: index)
-            } else {
-                player.play(song: song)
+        if !library.playlists.isEmpty {
+            Divider()
+            Menu("Add to Playlist") {
+                ForEach(library.playlists) { playlist in
+                    Button(playlist.name) {
+                        Task {
+                            try? await SubsonicClient.shared.updatePlaylist(id: playlist.id, songIdsToAdd: [song.id])
+                        }
+                    }
+                }
             }
+        }
+    }
+
+    /// The song's album and artist in the library, for Show Album and Show Artist. The album
+    /// the drawer already shows isn't offered again.
+    private var album: Album? {
+        guard let album = library.albums.first(where: { $0.id == song.albumId }),
+              drawer.top != .album(album) else { return nil }
+        return album
+    }
+
+    private var artist: Artist? {
+        guard let artist = library.artists.first(where: { $0.name == song.artist }),
+              drawer.top != .artist(artist) else { return nil }
+        return artist
+    }
+
+    private func playFromHere() {
+        if let collection, let position, collection.indices.contains(position), collection[position].id == song.id {
+            player.play(songs: collection, startingAt: position)
+        } else if let collection, let index = collection.firstIndex(where: { $0.id == song.id }) {
+            player.play(songs: collection, startingAt: index)
+        } else {
+            player.play(song: song)
         }
     }
 }

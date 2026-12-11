@@ -1,47 +1,38 @@
 import SwiftUI
 
+/// The menu bar popover: track, artist, seek and transport. Not a second library.
 struct MenuBarPlayerView: View {
     @Environment(PlayerEngine.self) private var player
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Artwork + info
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                AsyncArtwork(coverArtId: player.currentSong?.coverArtId, size: 120, cornerRadius: 8)
-                    .frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(player.currentSong?.title ?? "Not Playing")
-                        .font(.subheadline.weight(.semibold))
+                AsyncArtwork(coverArtId: player.currentSong?.coverArtId, size: 120)
+                    .frame(width: 52, height: 52)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(player.currentSong?.title ?? "Not playing")
+                        .font(LuneFont.bodyStrong)
                         .lineLimit(1)
-                    Text(player.currentSong?.artist ?? "")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(player.currentSong?.artist ?? "Choose a song in Lune")
+                        .font(LuneFont.meta)
+                        .foregroundStyle(LuneColor.inkMuted)
                         .lineLimit(1)
                 }
             }
-            .padding()
 
-            Divider()
-
-            // Seek
             SeekBar()
-                .padding(.horizontal)
-                .padding(.top, 8)
 
-            // Controls
-            HStack(spacing: 24) {
-                Button { player.skipBackward() } label: { Image(systemName: "backward.fill") }
-                    .buttonStyle(.plain)
-                Button { player.togglePlayPause() } label: {
-                    Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.title2)
-                }
-                .buttonStyle(.plain)
-                Button { player.skipForward() } label: { Image(systemName: "forward.fill") }
-                    .buttonStyle(.plain)
+            HStack(spacing: 16) {
+                Spacer()
+                SkipBackButton()
+                PlayPauseButton(size: 40)
+                SkipForwardButton()
+                Spacer()
             }
-            .padding()
         }
-        .frame(width: 280)
+        .padding(16)
+        .frame(width: 290)
+        .background(LuneColor.ground)
     }
 }

@@ -2,13 +2,11 @@ import SwiftUI
 
 struct AlbumGridView: View {
     @Environment(LibraryStore.self) private var library
-    @Environment(PlayerEngine.self) private var player
+    @Environment(DrawerModel.self) private var drawer
     @State private var searchText = ""
     @State private var sortOrder = AlbumSortOrder.name
     @State private var genreFilter: String? = nil
     @State private var useGridView = true
-
-    private let columns = [GridItem(.adaptive(minimum: 160, maximum: 200), spacing: 20)]
 
     private var availableGenres: [String] {
         Array(Set(library.albums.compactMap(\.genre))).sorted()
@@ -26,133 +24,255 @@ struct AlbumGridView: View {
                 $0.artist.localizedCaseInsensitiveContains(searchText)
             }
         }
-        switch sortOrder {
-        case .name:   return result.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        case .artist: return result.sorted { $0.artist.localizedCaseInsensitiveCompare($1.artist) == .orderedAscending }
-        case .year:   return result.sorted { ($0.year ?? 0) > ($1.year ?? 0) }
-        }
+        return AlbumSortOrder.sorted(result, by: sortOrder)
+    }
+
+    private var subtitle: String {
+        let count = library.albums.count
+        if library.isLoading && count == 0 { return "Loading your library" }
+        return count == 1 ? "1 album" : "\(count) albums"
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if useGridView {
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: 24) {
-                            ForEach(displayedAlbums) { album in
-                                NavigationLink(value: album) {
-                                    AlbumCard(album: album)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(20)
-                    }
-                } else {
-                    List(displayedAlbums) { album in
-                        NavigationLink(value: album) {
-                            HStack(spacing: 12) {
-                                AsyncArtwork(coverArtId: album.coverArtId, size: 80, cornerRadius: 6)
-                                    .frame(width: 40, height: 40)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(album.name).font(.body).lineLimit(1)
-                                    Text(album.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer()
-                                if let year = album.year {
-                                    Text("\(year)").font(.caption).foregroundStyle(.tertiary)
-                                }
-                            }
-                        }
-                    }
-                    .listStyle(.plain)
-                }
+        let albums = displayedAlbums
+        LibraryPage(title: "Albums", subtitle: subtitle) {
+            HStack(spacing: 10) {
+                LuneSearchField(prompt: "Search albums", text: $searchText)
+                AlbumSortMenu(sortOrder: $sortOrder)
+                genreMenu
+                ViewModeToggle(useGrid: $useGridView)
             }
-            .navigationTitle("Albums")
-            .navigationDestination(for: Album.self) { AlbumDetailView(album: $0) }
-            .searchable(text: $searchText, prompt: "Search albums")
-            .toolbar {
-                ToolbarItem {
-                    if library.isLoading { ProgressView().scaleEffect(0.7) }
-                }
-                ToolbarItem {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { useGridView.toggle() }
-                    } label: {
-                        Image(systemName: useGridView ? "square.grid.2x2" : "line.3.horizontal")
-                            .font(.body)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.primary)
-                }
-                ToolbarItem {
-                    // Genre filter
-                    Menu {
-                        Button { genreFilter = nil } label: {
-                            if genreFilter == nil { Label("All Genres", systemImage: "checkmark") }
-                            else { Text("All Genres") }
-                        }
-                        Divider()
-                        ForEach(availableGenres, id: \.self) { genre in
-                            Button { genreFilter = genre } label: {
-                                if genreFilter == genre { Label(genre, systemImage: "checkmark") }
-                                else { Text(genre) }
-                            }
-                        }
-                    } label: {
-                        Label(genreFilter ?? "Genre",
-                              systemImage: genreFilter != nil
-                                ? "line.3.horizontal.decrease.circle.fill"
-                                : "line.3.horizontal.decrease.circle")
+        } content: {
+            if albums.isEmpty && library.isLoading {
+                SkeletonTileGrid()
+            } else if albums.isEmpty {
+                LibraryEmptyLine(text: searchText.isEmpty && genreFilter == nil
+                                 ? "No albums on this server yet."
+                                 : "No albums match. Try another search or genre.")
+            } else if useGridView {
+                LazyVGrid(columns: AlbumTile.columns, alignment: .leading, spacing: 28) {
+                    ForEach(albums) { album in
+                        AlbumTile(album: album) { drawer.open(.album(album)) }
                     }
                 }
-                ToolbarItem { AlbumSortMenu(sortOrder: $sortOrder) }
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(albums) { album in
+                        AlbumListRow(album: album) { drawer.open(.album(album)) }
+                    }
+                }
             }
         }
         .task { await library.loadLibrary() }
+        #if DEBUG
+        .onAppear { if SnapshotState.current == .albumList { useGridView = false } }
+        #endif
+    }
+
+    private var genreMenu: some View {
+        Menu {
+            Button { genreFilter = nil } label: { sortMenuLabel("All genres", selected: genreFilter == nil) }
+            Divider()
+            ForEach(availableGenres, id: \.self) { genre in
+                Button { genreFilter = genre } label: { sortMenuLabel(genre, selected: genreFilter == genre) }
+            }
+        } label: {
+            LuneMenuLabel(title: genreFilter ?? "All genres")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Genre filter: \(genreFilter ?? "All genres")")
     }
 }
 
-struct AlbumCard: View {
+// MARK: - Page scaffold
+
+/// A library collection page: large title, one line of context, a controls row, then the
+/// collection. Scrolling stops above the playback bar (the bar is an inset).
+struct LibraryPage<Controls: View, Content: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    @ViewBuilder var controls: Controls
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                LunePageHeader(title: title, subtitle: subtitle)
+                controls
+                content
+            }
+            .padding(.horizontal, LuneMetric.pagePadding)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(LuneColor.ground)
+        .navigationTitle(title)
+        .hidesToolbarTitle()
+    }
+}
+
+struct LibraryEmptyLine: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(LuneFont.body)
+            .foregroundStyle(LuneColor.inkMuted)
+            .padding(.vertical, 24)
+    }
+}
+
+/// Grid or list, as two icons; the selected one is filled.
+struct ViewModeToggle: View {
+    @Binding var useGrid: Bool
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Button { withAnimation(.easeOut(duration: 0.2)) { useGrid = true } } label: {
+                Image(systemName: "square.grid.2x2")
+            }
+            .buttonStyle(LuneIconButtonStyle(size: 30, isActive: useGrid))
+            .accessibilityLabel("Grid")
+            .accessibilityAddTraits(useGrid ? .isSelected : [])
+
+            Button { withAnimation(.easeOut(duration: 0.2)) { useGrid = false } } label: {
+                Image(systemName: "list.bullet")
+            }
+            .buttonStyle(LuneIconButtonStyle(size: 30, isActive: !useGrid))
+            .accessibilityLabel("List")
+            .accessibilityAddTraits(useGrid ? [] : .isSelected)
+        }
+        .padding(2)
+        .background(LuneColor.fill, in: RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous))
+    }
+}
+
+extension View {
+    /// The page draws its own large title, so the toolbar doesn't repeat it.
+    @ViewBuilder
+    func hidesToolbarTitle() -> some View {
+        if #available(macOS 15.0, *) {
+            toolbar(removing: .title)
+        } else {
+            self
+        }
+    }
+}
+
+// MARK: - Album tile
+
+/// No container: the artwork's edge is the tile, and the labels sit directly under it.
+struct AlbumTile: View {
+    static let columns = [GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 24, alignment: .top)]
+
     let album: Album
+    let open: () -> Void
     @Environment(PlayerEngine.self) private var player
     @State private var isHovered = false
 
+    private var detail: String {
+        [album.artist, album.year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: LuneMetric.imageToTitle) {
             ZStack(alignment: .bottomTrailing) {
-                AsyncArtwork(coverArtId: album.coverArtId, size: 300, cornerRadius: 10)
-                    .aspectRatio(1, contentMode: .fill)
-                    .shadow(radius: isHovered ? 12 : 4)
+                Button(action: open) {
+                    AsyncArtwork(coverArtId: album.coverArtId, size: 400)
+                        .aspectRatio(1, contentMode: .fit)
+                }
+                .buttonStyle(LuneBareButtonStyle())
+                .drawerOpener(.album(album))
+                .accessibilityLabel("\(album.name), \(detail)")
+                .accessibilityHint("Opens the album")
 
                 if isHovered {
                     Button {
                         Task {
-                            if let loaded = try? await SubsonicClient.shared.getAlbum(id: album.id) {
-                                player.play(songs: loaded.songs, startingAt: 0)
-                            }
+                            let songs = (try? await SubsonicClient.shared.getAlbum(id: album.id))?.songs ?? album.songs
+                            player.play(songs: songs, startingAt: 0)
                         }
                     } label: {
-                        Image(systemName: "play.circle.fill")
-                            .font(.system(size: 36))
-                            .foregroundStyle(.white)
-                            .shadow(radius: 4)
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(LuneColor.onPrimary)
+                            .frame(width: 38, height: 38)
+                            .background(LuneColor.primaryFill, in: Circle())
                     }
-                    .buttonStyle(.plain)
-                    .padding(8)
-                    .transition(.scale.combined(with: .opacity))
+                    .buttonStyle(LuneBareButtonStyle())
+                    .padding(10)
+                    .accessibilityLabel("Play \(album.name)")
+                    .transition(.opacity)
                 }
             }
-            .animation(.easeInOut(duration: 0.15), value: isHovered)
+            .animation(.easeOut(duration: 0.15), value: isHovered)
 
-            Text(album.name)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-            Text(album.artist)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(album.name)
+                    .font(LuneFont.bodyStrong)
+                    .foregroundStyle(LuneColor.ink)
+                    .lineLimit(2)
+                Text(detail)
+                    .font(LuneFont.meta)
+                    .foregroundStyle(LuneColor.inkMuted)
+                    .lineLimit(1)
+            }
+            .accessibilityHidden(true)
         }
         .onHover { isHovered = $0 }
+        .contextMenu {
+            Button("Open Album", action: open)
+        }
+    }
+}
+
+/// One roomy row per album: name and one line of detail.
+struct AlbumListRow: View {
+    let album: Album
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 14) {
+                AsyncArtwork(coverArtId: album.coverArtId, size: 120)
+                    .frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(album.name).font(LuneFont.bodyStrong).lineLimit(1)
+                    Text([album.artist, album.year.map(String.init), album.genre].compactMap { $0 }.joined(separator: " · "))
+                        .font(LuneFont.meta)
+                        .foregroundStyle(LuneColor.inkMuted)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 12)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(LuneColor.inkMuted)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowButtonStyle())
+        .drawerOpener(.album(album))
+    }
+}
+
+/// A full-width row that shows a neutral fill on hover.
+struct RowButtonStyle: ButtonStyle {
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(LuneColor.ink)
+            .padding(.horizontal, 8)
+            .background(
+                RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous)
+                    .fill(configuration.isPressed ? LuneColor.fillStrong : (isHovered ? LuneColor.fill : .clear))
+            )
+            .luneButtonFocus()
+            .padding(.horizontal, -8)
+            .onHover { isHovered = $0 }
     }
 }

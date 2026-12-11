@@ -25,9 +25,9 @@ struct HeartButton: View {
                 .offset(x: shakeOffset)
                 .opacity(opacity)
                 .contentTransition(.symbolEffect(.replace.downUp))
-                .font(.system(size: 13))
+                .font(.system(size: 13, weight: .medium))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LuneBareButtonStyle())
         .accessibilityLabel(isStarred ? "Remove from Favorites" : "Add to Favorites")
         // Only sync external changes when we're not mid-animation
         .onChange(of: initiallyStarred) { _, new in
@@ -41,9 +41,10 @@ struct HeartButton: View {
         return isStarred ? "heart.fill" : "heart"
     }
 
+    /// Pink is the brand's accent for small marks; an empty heart stays muted ink.
     private var iconColor: Color {
-        if isBroken { return .red.opacity(0.7) }
-        return isStarred ? .red : Color.secondary.opacity(0.5)
+        if isBroken { return LuneColor.inkMuted }
+        return isStarred ? LuneColor.pink : LuneColor.inkMuted
     }
 
     private func handleTap() {

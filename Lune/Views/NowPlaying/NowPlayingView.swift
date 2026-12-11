@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 
+/// The expanded player: the artwork leads, black and white controls, one filled Play.
 struct NowPlayingView: View {
     @Binding var isShowing: Bool
     var openFullPlayer: () -> Void = {}
@@ -13,178 +14,160 @@ struct NowPlayingView: View {
     private var lyrics: LyricsData? { player.currentLyrics }
 
     var body: some View {
-        ZStack {
-            Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
-
-            BlurredBackdrop(coverArtId: song?.coverArtId).ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                // Top: Artwork + optional lyrics panel (expands)
-                VStack {
-                    Spacer()
-
-                    HStack(spacing: 0) {
-                        if !showLyrics { Spacer() }
-
-                        // Artwork (centered if no lyrics, left half if lyrics shown)
-                        Group {
-                            if useRecord {
-                                RecordView(coverArtId: song?.coverArtId, isPlaying: player.isPlaying, size: 260)
-                            } else {
-                                AsyncArtwork(coverArtId: song?.coverArtId, size: 800, cornerRadius: 18)
-                                    .frame(width: 260, height: 260)
-                                    .shadow(color: .black.opacity(0.4), radius: 30, y: 15)
-                            }
-                        }
-                        .animation(.easeInOut(duration: 0.3), value: useRecord)
-                        .frame(maxWidth: showLyrics ? .infinity : nil)
-
-                        if showLyrics {
-                            // Right: Lyrics (takes right half)
-                            Group {
-                                if let lyrics, !lyrics.isEmpty {
-                                    LyricsPanelView(lyrics: lyrics)
-                                } else {
-                                    VStack(spacing: 12) {
-                                        Spacer()
-                                        Image(systemName: "text.bubble").font(.largeTitle).foregroundStyle(.tertiary)
-                                        Text("No lyrics")
-                                            .foregroundStyle(.secondary)
-                                        Spacer()
-                                    }
-                                }
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                        } else {
-                            Spacer()
-                        }
-                    }
-                    .padding(40)
-
-                    Spacer()
+        VStack(spacing: 0) {
+            // Top: Back on the left, full screen on the right.
+            HStack {
+                Button {
+                    withAnimation(.easeOut(duration: 0.25)) { isShowing = false }
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
                 }
-                .frame(maxWidth: .infinity, maxHeight: 400)
+                .buttonStyle(LunePlainButtonStyle())
+                .keyboardShortcut(.escape, modifiers: [])
+                .help("Back to the library (Esc)")
 
-                // Bottom: Song info + controls
-                VStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .center, spacing: 8) {
-                    Text(song?.title ?? "Not Playing")
-                        .font(.title2.bold()).lineLimit(2)
-                    Text(song?.artist ?? "").font(.title3).foregroundStyle(.secondary)
+                Spacer()
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.25)) { openFullPlayer() }
+                } label: {
+                    Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
                 }
-
-                if let song { AudioFormatBadge(song: song) }
-
-                SeekBar().frame(maxWidth: .infinity)
-
-                // Controls in one row: Exit | Shuffle | Back | Play | Forward | Repeat | Vinyl | Lyrics | Volume | PiP | FullPlayer
-                HStack(spacing: 20) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.25)) { isShowing = false }
-                    } label: {
-                        Image(systemName: "chevron.down.circle.fill")
-                            .font(.title2)
-                            .symbolRenderingMode(.hierarchical)
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.escape, modifiers: [])
-                    .help("Close (Esc)")
-
-                    ShuffleButton().font(.title3)
-                    Button { player.skipBackward() } label: {
-                        Image(systemName: "backward.fill").font(.title2)
-                    }.buttonStyle(.plain)
-                    Button { player.togglePlayPause() } label: {
-                        Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                            .font(.system(size: 48))
-                    }.buttonStyle(.plain)
-                    Button { player.skipForward() } label: {
-                        Image(systemName: "forward.fill").font(.title2)
-                    }.buttonStyle(.plain)
-                    RepeatButton().font(.title3)
-
-                    Divider().frame(height: 28)
-
-                    Picker("", selection: Binding(
-                        get: { useRecord ? 1 : 0 },
-                        set: { useRecord = $0 == 1 }
-                    )) {
-                        Image(systemName: "square.fill").tag(0)
-                        Image(systemName: "record.circle").tag(1)
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                    .labelsHidden()
-
-                    Toggle(isOn: $showLyrics.animation(.spring(duration: 0.35))) {
-                        Image(systemName: showLyrics ? "text.bubble.fill" : "text.bubble")
-                    }
-                    .toggleStyle(.button)
-                    .buttonStyle(.bordered)
-                    .tint(showLyrics ? .accentColor : nil)
-                    .help(showLyrics ? "Hide Lyrics" : "Show Lyrics")
-
-                    VolumeSlider().frame(maxWidth: 150)
-
-                    Button {
-                        let hidesMain = UserDefaults.standard.bool(forKey: "pipHidesMainWindow")
-                        PiPWindowController.shared.open(hidingMainWindow: hidesMain)
-                    } label: {
-                        Image(systemName: "pip.enter")
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Picture in Picture")
-
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.25)) { openFullPlayer() }
-                    } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Full Player")
-                }
-                .padding(.horizontal, 16)
-                }
-                .padding(.vertical, 40)
-                .padding(.horizontal, 16)
+                .buttonStyle(LunePlainButtonStyle())
+                .help("Full player (F)")
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 36)
+            .padding(.top, 22)
+
+            GeometryReader { geo in
+                let side = min(geo.size.height - 20, geo.size.width * (showLyrics ? 0.32 : 0.42), 420)
+                HStack(alignment: .center, spacing: 40) {
+                    Group {
+                        if useRecord {
+                            RecordView(coverArtId: song?.coverArtId, isPlaying: player.isPlaying, size: side)
+                        } else {
+                            AsyncArtwork(coverArtId: song?.coverArtId, size: 800, cornerRadius: LuneMetric.radiusControl)
+                                .frame(width: side, height: side)
+                        }
+                    }
+                    .animation(.easeInOut(duration: 0.3), value: useRecord)
+                    .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(song?.title ?? "Not playing")
+                            .font(LuneFont.display)
+                            .lineLimit(3)
+                            .accessibilityAddTraits(.isHeader)
+                        if let song {
+                            Text("\(song.artist) · \(song.album)")
+                                .font(LuneFont.title)
+                                .foregroundStyle(LuneColor.inkMuted)
+                            AudioFormatBadge(song: song)
+                        }
+
+                        HStack(spacing: 12) {
+                            LuneSegmented(options: [("Artwork", false), ("Vinyl", true)],
+                                          selection: $useRecord.animation(.easeInOut(duration: 0.3)))
+                                .fixedSize()
+                                .accessibilityLabel("Artwork style")
+                            Button {
+                                withAnimation(.spring(duration: 0.35)) { showLyrics.toggle() }
+                            } label: {
+                                Label("Lyrics", systemImage: "quote.bubble")
+                                    .font(LuneFont.button)
+                                    .foregroundStyle(showLyrics ? LuneColor.onSelected : LuneColor.ink)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 36)
+                                    .background(showLyrics ? LuneColor.selectedFill : LuneColor.fill,
+                                                in: RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous))
+                            }
+                            .buttonStyle(LuneBareButtonStyle())
+                            .accessibilityValue(showLyrics ? "Shown" : "Hidden")
+                            .help(showLyrics ? "Hide lyrics" : "Show lyrics")
+                        }
+                        .padding(.top, 12)
+                    }
+                    .frame(maxWidth: showLyrics ? 300 : 420, alignment: .leading)
+
+                    if showLyrics {
+                        Group {
+                            if let lyrics, !lyrics.isEmpty {
+                                LyricsPanelView(lyrics: lyrics, baseSize: 17)
+                            } else {
+                                NoLyricsView(isLoading: lyrics == nil)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+            .padding(.horizontal, 36)
+            .padding(.vertical, 20)
+
+            // Bottom: seek, transport, volume.
+            VStack(spacing: 14) {
+                SeekBar()
+                HStack {
+                    VolumeSlider().frame(width: 160)
+                    Spacer()
+                    HStack(spacing: 18) {
+                        ShuffleButton()
+                        SkipBackButton()
+                        PlayPauseButton(size: 52)
+                        SkipForwardButton()
+                        RepeatButton()
+                    }
+                    Spacer()
+                    HStack(spacing: 6) {
+                        if let song {
+                            HeartButton(song: song).id(song.id).frame(width: 28, height: 28)
+                        }
+                        Button {
+                            let hidesMain = UserDefaults.standard.bool(forKey: "pipHidesMainWindow")
+                            PiPWindowController.shared.open(hidingMainWindow: hidesMain)
+                        } label: {
+                            Image(systemName: "pip.enter")
+                        }
+                        .buttonStyle(LuneIconButtonStyle())
+                        .help("Picture in Picture")
+                        .accessibilityLabel("Picture in Picture")
+                    }
+                    .frame(width: 160, alignment: .trailing)
+                }
+            }
+            .padding(.horizontal, 36)
+            .padding(.bottom, 28)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(LuneColor.ground)
+        #if DEBUG
+        .onAppear {
+            useRecord = SnapshotState.current == .record
+            showLyrics = SnapshotState.current == .lyrics || SnapshotState.current == .noLyrics
+        }
+        #endif
     }
 }
 
-/// Soft artwork glow behind the player. The blur is applied to a tiny image that is then
-/// scaled up, instead of blurring a window-sized layer every frame (that cost a lot of GPU).
-struct BlurredBackdrop: View {
-    let coverArtId: String?
-    @State private var image: NSImage?
+/// Shown when a song has no lyrics. Lune never makes lyrics up.
+struct NoLyricsView: View {
+    var isLoading = false
 
     var body: some View {
-        GeometryReader { geo in
-            Group {
-                if let image {
-                    Image(nsImage: image)
-                        .resizable()
-                        .frame(width: 64, height: 64)
-                        .blur(radius: 5)
-                        .drawingGroup()
-                        .scaleEffect(max(geo.size.width, geo.size.height) / 64 * 1.2)
-                } else {
-                    Color.clear
-                }
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .opacity(0.3)
-            .clipped()
+        VStack(alignment: .leading, spacing: 8) {
+            Text(isLoading ? "Looking for lyrics" : "No lyrics for this song")
+                .font(LuneFont.section)
+            Text(isLoading ? "One moment." : "Your server has no lyrics for it.")
+                .font(LuneFont.body)
+                .foregroundStyle(LuneColor.inkMuted)
         }
-        .task(id: coverArtId) {
-            guard let id = coverArtId else { image = nil; return }
-            image = await ImageCache.shared.image(for: id, size: 64)
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
+/// The file and stream format, as one plain line.
 struct AudioFormatBadge: View {
     let song: Song
 
@@ -192,39 +175,22 @@ struct AudioFormatBadge: View {
     private var streamFormat: String { (song.transcodedSuffix ?? song.suffix ?? "?").uppercased() }
     private var isTranscoded: Bool { song.transcodedSuffix != nil && song.transcodedSuffix != song.suffix }
 
+    private var text: String {
+        var parts = [isTranscoded ? "\(originalFormat) to \(streamFormat)" : originalFormat]
+        if let br = song.bitRate { parts.append("\(br.formatted()) kbps") }
+        if let bytes = song.size { parts.append(String(format: "%.1f MB", Double(bytes) / 1_048_576)) }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 4) {
-                Text(originalFormat).fontWeight(.semibold)
-                if isTranscoded {
-                    Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.secondary)
-                    Text(streamFormat).fontWeight(.semibold)
-                }
-            }
-            .font(.caption)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(.quaternary, in: Capsule())
-
-            if let br = song.bitRate {
-                Text("\(br) kbps")
-                    .font(.caption)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.quaternary, in: Capsule())
-            }
-
-            if let bytes = song.size {
-                Text(String(format: "%.1f MB", Double(bytes) / 1_048_576))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.quaternary, in: Capsule())
-            }
-        }
+        Text(text)
+            .font(LuneFont.meta)
+            .foregroundStyle(LuneColor.inkMuted)
+            .monospacedDigit()
     }
 }
 
 // MARK: - Picture-in-Picture Window
-
-import AppKit
 
 @MainActor
 final class PiPWindowController {
@@ -258,7 +224,9 @@ final class PiPWindowController {
             self?.close()
         })
 
-        let hostingController = NSHostingController(rootView: content.environment(PlayerEngine.shared))
+        let hostingController = NSHostingController(rootView: content
+            .environment(PlayerEngine.shared)
+            .environment(LibraryStore.shared))
         panel.contentView = hostingController.view
 
         panel.orderFrontRegardless()
@@ -289,55 +257,46 @@ struct PiPContentView: View {
     @Environment(PlayerEngine.self) private var player
 
     var body: some View {
-        HStack(spacing: 10) {
-            AsyncArtwork(
-                coverArtId: player.currentSong?.coverArtId,
-                size: 80,
-                cornerRadius: 8
-            )
-            .frame(width: 64, height: 64)
+        HStack(spacing: 12) {
+            AsyncArtwork(coverArtId: player.currentSong?.coverArtId, size: 160)
+                .frame(width: 64, height: 64)
+                .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(player.currentSong?.title ?? "Not Playing")
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Text(player.currentSong?.artist ?? "")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-
-                HStack(spacing: 14) {
-                    Button { player.skipBackward() } label: {
-                        Image(systemName: "backward.fill").font(.caption)
-                    }.buttonStyle(.plain)
-
-                    Button { player.togglePlayPause() } label: {
-                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.subheadline)
-                    }.buttonStyle(.plain)
-
-                    Button { player.skipForward() } label: {
-                        Image(systemName: "forward.fill").font(.caption)
-                    }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(player.currentSong?.title ?? "Not playing")
+                        .font(LuneFont.bodyStrong)
+                        .lineLimit(1)
+                    Text(player.currentSong?.artist ?? "")
+                        .font(LuneFont.meta)
+                        .foregroundStyle(LuneColor.inkMuted)
+                        .lineLimit(1)
                 }
+
+                HStack(spacing: 8) {
+                    Button { player.skipBackward() } label: { Image(systemName: "backward.fill") }
+                        .buttonStyle(LuneIconButtonStyle(size: 24))
+                        .accessibilityLabel("Previous")
+                    PlayPauseButton(size: 28)
+                    Button { player.skipForward() } label: { Image(systemName: "forward.fill") }
+                        .buttonStyle(LuneIconButtonStyle(size: 24))
+                        .accessibilityLabel("Next")
+                }
+                .font(.system(size: 11))
             }
 
             Spacer(minLength: 0)
 
             Button(action: onClose) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
             }
-            .buttonStyle(.plain)
-            .padding(.trailing, 4)
+            .buttonStyle(LuneIconButtonStyle(size: 22))
+            .accessibilityLabel("Close picture in picture")
         }
         .padding(12)
         .frame(width: 300, height: 100)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.white.opacity(0.10), lineWidth: 1)
-        }
+        .background(LuneColor.ground, in: RoundedRectangle(cornerRadius: LuneMetric.radiusPanel, style: .continuous))
+        .luneWindowStyle()
     }
 }

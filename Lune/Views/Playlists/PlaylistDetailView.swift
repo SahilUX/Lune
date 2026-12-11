@@ -8,9 +8,7 @@ struct PlaylistListView: View {
     var body: some View {
         List {
             if library.playlists.isEmpty && library.isLoading {
-                ForEach(0..<5, id: \.self) { _ in
-                    SkeletonPlaylistRow()
-                }
+                SkeletonRows(count: 5)
             } else {
                 ForEach(library.playlists) { playlist in
                     NavigationLink(value: playlist) {
@@ -66,9 +64,13 @@ struct PlaylistListView: View {
     }
 }
 
+/// A playlist from the sidebar, shown in the detail drawer over the collection. Server order by
+/// default, with view-only sorting; Lune has no track reordering for playlists. Rows are numbered
+/// by position in the order shown, so a song that is in the playlist twice gets two numbers.
 struct PlaylistDetailView: View {
     let playlistId: String
     @Environment(PlayerEngine.self) private var player
+    @Environment(LibraryStore.self) private var library
     @State private var playlist: Playlist?
     @State private var loadFailed = false
     @State private var sortOrder: SongSortOrder? = nil  // nil = server order
@@ -76,97 +78,121 @@ struct PlaylistDetailView: View {
     private var displaySongs: [Song] {
         guard let playlist else { return [] }
         guard let sort = sortOrder else { return playlist.songs }
-        switch sort {
-        case .title:    return playlist.songs.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        case .artist:   return playlist.songs.sorted { $0.artist.localizedCaseInsensitiveCompare($1.artist) == .orderedAscending }
-        case .album:    return playlist.songs.sorted { $0.album.localizedCaseInsensitiveCompare($1.album) == .orderedAscending }
-        case .duration: return playlist.songs.sorted { $0.duration < $1.duration }
-        }
+        return SongSortOrder.sorted(playlist.songs, by: sort)
+    }
+
+    /// The sidebar's name for this playlist, so the title is right while it loads.
+    private var name: String {
+        playlist?.name ?? library.playlists.first { $0.id == playlistId }?.name ?? "Playlist"
     }
 
     var body: some View {
         Group {
             if let playlist {
-                HStack(alignment: .top, spacing: 0) {
-                    // Left: playlist info
-                    VStack(alignment: .leading, spacing: 16) {
-                        if let coverArtId = playlist.coverArtId {
-                            AsyncArtwork(coverArtId: coverArtId, size: 600, cornerRadius: 12)
-                                .frame(width: 240, height: 240)
-                                .shadow(radius: 16)
-                        } else {
-                            CompositePlaylistArt(songs: playlist.songs)
-                                .frame(width: 240, height: 240)
-                                .shadow(radius: 16)
-                        }
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(playlist.name)
-                                .font(.title2.weight(.bold))
-                            Text("\(playlist.songCount) songs")
-                                .font(.title3)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        HStack(spacing: 12) {
-                            Button {
-                                player.play(songs: displaySongs, startingAt: 0)
-                            } label: {
-                                Label("Play", systemImage: "play.fill")
-                            }
-                            .buttonStyle(.borderedProminent)
-
-                            Button {
-                                player.enqueue(songs: displaySongs)
-                            } label: {
-                                Label("Add to Queue", systemImage: "text.badge.plus")
-                            }
-                            .buttonStyle(.bordered)
-                        }
-
-                        Spacer()
-                    }
-                    .padding(24)
-                    .frame(width: 290)
-
-                    Divider()
-
-                    // Right: track list
-                    List {
-                        // Keyed by position: a playlist may contain the same song more than once.
-                        let songs = displaySongs
-                        ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
-                            SongRow(song: song, showAlbum: true, collection: songs)
-                        }
-                    }
-                    .listStyle(.plain)
-                }
-                .navigationTitle(playlist.name)
+                loaded(playlist)
             } else if loadFailed {
-                ContentUnavailableView {
-                    Label("Couldn't load playlist", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text("Check your connection to the server.")
-                } actions: {
-                    Button("Try Again") { loadFailed = false }
+                LibraryPage(title: name) {
+                    EmptyView()
+                } content: {
+                    LuneMessageView(
+                        title: "Couldn't load this playlist",
+                        message: "Lune couldn't reach your server. Check your connection, then try again.",
+                        systemImage: "exclamationmark.triangle",
+                        actionTitle: "Try again") { loadFailed = false }
                 }
             } else {
-                List {
-                    ForEach(0..<10, id: \.self) { _ in
-                        SkeletonSongRow()
-                    }
+                LibraryPage(title: name, subtitle: "Loading") {
+                    EmptyView()
+                } content: {
+                    SkeletonRows(count: 10)
                 }
-                .listStyle(.plain)
-                .navigationTitle("Loading...")
             }
         }
         .task(id: "\(playlistId)-\(loadFailed)") {
             guard !loadFailed else { return }
+            #if DEBUG
+            if let scenario = SnapshotState.current {
+                if scenario == .playlistError { loadFailed = true } else {
+                    playlist = SnapshotFixtures.playlists.first { $0.id == playlistId }
+                }
+                return
+            }
+            #endif
             do {
                 playlist = try await SubsonicClient.shared.getPlaylist(id: playlistId)
             } catch {
                 if !Task.isCancelled { loadFailed = true }
             }
         }
+    }
+
+    private func loaded(_ playlist: Playlist) -> some View {
+        let songs = displaySongs
+        let minutes = max(1, playlist.duration / 60)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: LuneMetric.groupSpacing) {
+                HStack(alignment: .bottom, spacing: 24) {
+                    Group {
+                        if let coverArtId = playlist.coverArtId {
+                            AsyncArtwork(coverArtId: coverArtId, size: 400)
+                        } else {
+                            CoverMosaic(coverArtIds: playlist.songs.map(\.coverArtId))
+                        }
+                    }
+                    .frame(width: 160, height: 160)
+                    .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        LunePageHeader(title: playlist.name,
+                                       subtitle: "\(playlist.songCount == 1 ? "1 song" : "\(playlist.songCount) songs") · \(minutes) min")
+                        HStack(spacing: 18) {
+                            Button {
+                                player.play(songs: songs, startingAt: 0)
+                            } label: {
+                                Label("Play", systemImage: "play.fill")
+                            }
+                            .buttonStyle(LunePrimaryButtonStyle(fullWidth: false))
+                            .frame(width: 160)
+                            .disabled(songs.isEmpty)
+
+                            Button {
+                                player.enqueue(songs: songs)
+                            } label: {
+                                Label("Add to queue", systemImage: "text.badge.plus")
+                            }
+                            .buttonStyle(LunePlainButtonStyle())
+                            .disabled(songs.isEmpty)
+                            .fixedSize()
+
+                            Spacer()
+
+                            Menu {
+                                Button { sortOrder = nil } label: { sortMenuLabel("Playlist order", selected: sortOrder == nil) }
+                                Divider()
+                                ForEach(SongSortOrder.allCases, id: \.self) { order in
+                                    Button { sortOrder = order } label: { sortMenuLabel(order.rawValue, selected: sortOrder == order) }
+                                }
+                            } label: {
+                                LuneMenuLabel(title: "Sort: \(sortOrder?.rawValue ?? "Playlist order")")
+                            }
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
+                        }
+                    }
+                }
+
+                LazyVStack(spacing: 0) {
+                    // Keyed by position: a playlist may contain the same song more than once.
+                    ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
+                        SongRow(song: song, showAlbum: true, collection: songs, number: index + 1, position: index)
+                    }
+                }
+            }
+            .padding(.horizontal, LuneMetric.pagePadding)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+        }
+        .background(LuneColor.ground)
     }
 }

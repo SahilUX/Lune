@@ -1,34 +1,60 @@
 # Design Document — Lune
 ### Native macOS Navidrome Client
-**Version:** 1.1  
-**Date:** 2026-06-03
+**Version:** 1.2 (redesign 2026)
+**Date:** 2026-12-11
 
 ---
 
 ## 1. Visual Design
 
-### 1.1 Design Language
-Lune follows Apple's Human Interface Guidelines and takes strong cues from the macOS Music app and Vinyls (iOS). The aesthetic is:
-- **Clean and content-forward** — album art is the hero
-- **Dark-mode first** — music apps live in dark mode
-- **High contrast typography** — legible at small sizes in the sidebar
-- **Vibrancy** — sidebar and player use NSVisualEffectView / `.ultraThinMaterial`
+### 1.1 Source of the rules
+Lune uses the house brand from sahilsaleem.com. The rules live in section 1e ("Page rules: hierarchy, lists, actions") of
+[`docs/redesign/design.md` in SahilUX/sahilsaleem.com](https://github.com/SahilUX/sahilsaleem.com/blob/main/docs/redesign/design.md#1e-page-rules-hierarchy-lists-actions-sahil-2026-12-10).
+Read that section before you change a screen. [`docs/redesign-2026.md`](docs/redesign-2026.md) records how
+the rules apply to Lune (decisions D1 to D8), and
+[`docs/redesign-2026/screens/index.html`](docs/redesign-2026/screens/index.html) shows every screen before and after the change.
 
-### 1.2 Color Palette
-| Role | Light | Dark |
-|---|---|---|
-| Background | `systemBackground` | `systemBackground` |
-| Secondary BG | `secondarySystemBackground` | |
-| Accent | Dynamic, sampled from current album art | |
-| Primary text | `label` | |
-| Secondary text | `secondaryLabel` | |
+The shared pieces are in `Lune/Components/LuneDesign.swift` (colours, type, metrics, buttons, fields, page
+header, message view, footer) and `Lune/Components/DetailDrawer.swift` (the detail drawer). Build new screens from
+them, not from system styles.
 
-The accent color is sampled from the dominant hue of the playing album's cover art using `UIColor(ciImage:)` / Core Image palette extraction, giving the UI a dynamic per-album feel.
+### 1.2 Colour
+Lune uses black and white. Colour comes from album artwork.
+
+| Role | Light | Dark | Token |
+|---|---|---|---|
+| Ground | `#FFFFFF` | `#111111` | `LuneColor.ground` |
+| Main text | `#111111` | `#FFFFFF` | `LuneColor.ink` |
+| Secondary text | `#555555` | `#BDBDBD` | `LuneColor.inkMuted` |
+| Control fills | `#F0F0F0` | `#242424` | `LuneColor.fill` |
+| Primary action | `#111111`, white text | `#111111`, white text, hairline | `LunePrimaryButtonStyle` |
+| Selected navigation | ink fill, ground text | ink fill, ground text | `LuneColor.selectedFill` |
+| Keyboard focus | cobalt `#1F35C9` | lime `#C6E33A` | `LuneColor.focus` |
+| Destructive | `#C8102E` fill, white text | same | `LuneDestructiveButtonStyle` |
+
+Pink `#FF2E88` is only for small marks, such as a starred heart. Never put text on pink. There is no
+"use system colours" setting. The full-screen player is always dark.
 
 ### 1.3 Typography
-- Titles: SF Pro Display, Semibold
-- Body / metadata: SF Pro Text, Regular
-- Timestamps / secondary: SF Pro Text, Regular, `secondaryLabel`
+Archivo (variable, SIL OFL 1.1) ships in `Lune/Resources/Fonts` and is registered at launch.
+`LuneFont` falls back to the system font if registration fails.
+
+- Headings: Archivo width 62, weight 900. 38 pt for a page title (`LuneFont.display`), 26 pt for a smaller
+  heading (`LuneFont.heading`), 20 pt for a section.
+- Body: regular-width Archivo, 14 pt. Metadata: 12 pt, in secondary text.
+- No eyebrows (small labels above headings). Put context in the heading or the line under it.
+- macOS keeps its own fonts in menus, title bars, alerts and the Settings tab bar.
+
+### 1.4 Hierarchy and actions
+- One filled (primary) action per screen. In forms and flows it is pinned at the bottom in a `LuneFooter`.
+- Every page starts with a large title (`LunePageHeader`) and a muted line under it.
+- Lists are one roomy row per item: artwork, name, one detail line. Details and actions open on the item's
+  drawer or page.
+- Neutral secondary actions are plain text (`LunePlainButtonStyle`).
+- Destructive actions are a red button with a trash icon (`LuneDestructiveButton`), shown alone and always
+  confirmed first.
+- Image tiles have no container: artwork, then the title and one muted line under it.
+- Empty states and errors are separate (`LuneMessageView`). An error gives a "Try again" action.
 
 ---
 
@@ -37,46 +63,83 @@ The accent color is sampled from the dominant hue of the playing album's cover a
 ### 2.1 Window Structure
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  Toolbar (search, window controls)                          │
+│  Title bar                                                  │
 ├──────────────┬──────────────────────────────────────────────┤
-│              │                                              │
-│   Sidebar    │         Content Area                         │
-│   (220pt)    │         (NavigationStack)                    │
-│              │                                              │
-│  ── Library  │                                              │
-│    Artists   │                                              │
-│    Albums    │                                              │
-│    Songs     │                                              │
-│    Genres    │                                              │
-│    Favorites │                                              │
-│    Last.fm   │                                              │
-│  ── Playlists│                                              │
-│    + New     │                                              │
-│              │                                              │
-├──────────────┴──────────────────────────────────────────────┤
-│  Now Playing Bar (fixed, 80pt tall)                         │
-│  [art][title/artist][──────────seek──────────][vol][queue]  │
+│  Lune        │  Large title                                 │
+│  Shuffle all │  Muted line                                  │
+│              │  [search] [sort] [view]            [Primary] │
+│  Search      │                                              │
+│  Artists     │                                              │
+│  Albums      │  Content                     ┌──────────────┤
+│  Songs       │                              │ Detail drawer│
+│  Genres      │                              │ (album,      │
+│  Favorites   │                              │  artist,     │
+│  Last.fm     │                              │  genre,      │
+│              │                              │  playlist)   │
+│  Playlists   │                              │              │
+├──────────────┴──────────────────────────────┴──────────────┤
+│  Now Playing bar (76 pt, filled strip)                      │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ### 2.2 Navigation Model
-- `NavigationSplitView` with sidebar + detail
-- Sidebar items map to top-level `NavigationStack` destinations
-- Now Playing expands to a full sheet (`NavigationLink` to `NowPlayingView`)
+- `NavigationSplitView` with the sidebar and one page per sidebar item. The sidebar is a native
+  `List(selection:)`; the selected row draws the ink fill itself, because the system highlight ignores the tint.
+  The window has no toolbar (each page draws its own title); the sidebar toggle is View > Show Sidebar (Ctrl-Cmd-S).
+- Album, artist, genre and playlist details open in a drawer from the right (`DrawerModel`). Opening an album
+  from an artist drawer, or Show Album and Show Artist on a song row, pushes onto the drawer's stack, and Back
+  returns. Esc, Back or clicking outside closes it. Changing the sidebar item closes it.
+- A sidebar playlist opens its drawer over the page that was on screen, and stays selected while the drawer is
+  open. Closing the drawer selects that page again. Playlist rows are numbered by position, not by album track.
+- While a drawer is open, the page behind it leaves the keyboard loop and the accessibility tree, and focus moves
+  to the drawer's Back. Closing it returns focus to the tile or row that opened it. While a player overlay covers
+  the drawer, Esc closes the player, not the drawer.
+- Search is a sidebar item and Edit > Find (Cmd-F), which also puts the cursor in its field. A bare F opens the
+  full player, except while typing in a text field or with a modifier held.
+- Keyboard focus is a 2 pt cobalt (light) or lime (dark) ring 3 pt outside the control (`LuneFocusRing`). Lune's
+  button styles and fields draw it in place of the system ring; native menus, pickers and toggles keep theirs.
+- The expanded and full-screen players are overlays. The queue is a sheet with Done pinned at the bottom.
+- Settings has four tabs (Server, Playback, Cache, Last.fm). Playback, Cache and the Last.fm toggle apply at
+  once. Server details are saved with Save. Each tab has a muted "About Lune" link, the only About entry
+  besides the app menu.
+- Certificate warnings stay native alerts.
 
 ### 2.3 Key Views
 
-**AlbumGridView** — 3-column grid of album cards (art + title + artist). Clicking opens `AlbumDetailView`.
+**AlbumGridView** — page with search, sort and genre filter, in grid or list. Selecting an album opens its drawer.
 
-**AlbumDetailView** — Large hero art (left column), track list (right column). Play button starts album from track 1. Each track row has play/add-to-queue context menu.
+**AlbumDetailView** — drawer content: title, cover, artist (opens the artist), facts line, Play and Add to queue, track rows.
 
-**NowPlayingView** (full screen overlay) — Large blurred album art background, centered art, title, artist, seek bar, controls, lyrics panel (if available).
+**NowPlayingView** — expanded player: artwork or vinyl, title, format line, lyrics panel, transport at the bottom.
 
-**QueueView** — Sheet from Now Playing bar. Drag-to-reorder track list. Current track highlighted.
+**FullPlayerView** — full-screen player, always dark, with the same transport.
 
-**SearchView** — Inline results as user types, grouped by Artists / Albums / Songs.
+**QueueView** — sheet with drag to reorder, remove, Clear queue (confirmed) and Done.
 
-**LastFMStatsView** — Tabbed interface with 4 tabs: Recent Scrobbles (scrollable list), Top Tracks (grid), Top Artists (grid), Top Albums (grid). Tracks/Artists/Albums tabs include time period selector (7 Days, 1 Month, 3 Months, 6 Months, 1 Year, All Time). Grid cards display artwork, title, artist/rank, and play count. Loading state shows skeleton placeholders with shimmer animation.
+**SearchView** — artists, albums and songs from the server as you type. Opened from the sidebar or Edit > Find (Cmd-F). Results open in the drawer.
+
+**LastFMStatsView** — Recent, Tracks, Artists and Albums lists with a period menu. Rows are ranked, and open the matching album or artist in the drawer when the library has it.
+
+### 2.4 Screenshots
+Debug builds can draw every screen from invented fixtures, without a server, Keychain or Last.fm account. Build with a
+separate bundle id so the fixtures never touch your own settings, then set `LUNE_SNAPSHOT_DIR`:
+
+```sh
+xcodebuild -project Lune.xcodeproj -scheme Lune -configuration Debug CODE_SIGNING_ALLOWED=NO \
+  -derivedDataPath build/snapshots PRODUCT_BUNDLE_IDENTIFIER=com.sahil.lune.snapshots build
+open -n -W build/snapshots/Build/Products/Debug/Lune.app --env LUNE_SNAPSHOT_DIR=/tmp/lune-shots \
+  --args -ApplePersistenceIgnoreState YES
+```
+
+`LUNE_SNAPSHOT_ONLY=albums,queue` limits the run to some scenarios. The harness is in
+`Lune/Utilities/SnapshotMode.swift`. It refuses to run under the release bundle id.
+The run also writes `menus.txt`, the menu bar's items and shortcuts, since the menu bar can't be captured
+as an image.
+
+### 2.5 App icon
+The icon is the approved `public/icons/apps/lune.svg` from the sahilsaleem.com repository, kept byte for
+byte in `scripts/app-icon.svg`. `swift scripts/app-icon.swift scripts/app-icon.svg Lune/Assets.xcassets/AppIcon.appiconset`
+writes every size. Don't redraw the crescent, the pink dot or the S. signature.
 
 ---
 

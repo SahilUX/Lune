@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct OnboardingView: View {
@@ -12,70 +13,97 @@ struct OnboardingView: View {
     @State private var untrustedCertificate: UntrustedCertificate?
 
     var body: some View {
-        VStack(spacing: 32) {
-            Spacer()
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Image(nsImage: NSApp.applicationIconImage)
+                            .resizable()
+                            .frame(width: 64, height: 64)
+                            .accessibilityHidden(true)
+                        LunePageHeader(title: "Connect to your server",
+                                       subtitle: "Lune plays your music from Navidrome or any Subsonic server.")
+                    }
 
-            VStack(spacing: 8) {
-                Image(systemName: "music.note.house.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(Color.accentColor)
-                Text("Welcome to Lune")
-                    .font(.largeTitle.bold())
-                Text("Connect to your Navidrome server to get started.")
-                    .foregroundStyle(.secondary)
-            }
+                    VStack(alignment: .leading, spacing: 16) {
+                        LuneField(label: "Server address") {
+                            TextField("", text: $serverURL, prompt: Text("https://music.example.com"))
+                                .textContentType(.URL)
+                        }
+                        LuneField(label: "Username") {
+                            TextField("", text: $username)
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Sign in with").font(LuneFont.bodyStrong)
+                            LuneSegmented(options: [("Password", AuthMethod.password), ("API key", AuthMethod.apiKey)],
+                                          selection: $signInMethod)
+                                .fixedSize()
+                        }
+                        switch signInMethod {
+                        case .password:
+                            LuneField(label: "Password") { SecureField("", text: $password) }
+                        case .apiKey:
+                            LuneField(label: "API key") { SecureField("", text: $apiKey) }
+                            Text("An OpenSubsonic API key (Navidrome 0.65.0 and later). Lune sends it instead of your password.")
+                                .font(LuneFont.meta)
+                                .foregroundStyle(LuneColor.inkMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
 
-            VStack(spacing: 12) {
-                TextField("Server URL", text: $serverURL, prompt: Text("https://music.example.com"))
-                    .textFieldStyle(.roundedBorder)
-                    .textContentType(.URL)
-                TextField("Username", text: $username)
-                    .textFieldStyle(.roundedBorder)
-                Picker("Sign in with", selection: $signInMethod) {
-                    Text("Password").tag(AuthMethod.password)
-                    Text("API key").tag(AuthMethod.apiKey)
-                }
-                .pickerStyle(.segmented)
-                switch signInMethod {
-                case .password:
-                    SecureField("Password", text: $password)
-                        .textFieldStyle(.roundedBorder)
-                case .apiKey:
-                    SecureField("API key", text: $apiKey)
-                        .textFieldStyle(.roundedBorder)
-                        .help("An OpenSubsonic API key (Navidrome 0.65.0 and later). Lune sends it instead of your password.")
-                }
-            }
-            .frame(maxWidth: 360)
-
-            if !error.isEmpty {
-                Label(error, systemImage: "xmark.circle")
-                    .foregroundStyle(.red)
-                    .font(.caption)
-            }
-
-            Button {
-                Task { await connect() }
-            } label: {
-                Group {
-                    if isConnecting {
-                        ProgressView().scaleEffect(0.7)
-                    } else {
-                        Text("Connect")
+                    if !error.isEmpty {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(LuneFont.bodyStrong)
+                            .foregroundStyle(LuneColor.danger)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(width: 120, height: 36)
+                .frame(maxWidth: 420, alignment: .leading)
+                .padding(.horizontal, LuneMetric.pagePadding)
+                .padding(.top, 48)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(serverURL.isEmpty || username.isEmpty || enteredSecret.isEmpty || isConnecting)
 
-            Spacer()
+            LuneFooter {
+                Button {
+                    Task { await connect() }
+                } label: {
+                    HStack(spacing: 8) {
+                        if isConnecting {
+                            ProgressView().controlSize(.small).tint(LuneColor.onPrimary)
+                        }
+                        Text(isConnecting ? "Connecting…" : "Connect")
+                    }
+                }
+                .buttonStyle(LunePrimaryButtonStyle(fullWidth: true))
+                .frame(maxWidth: 420)
+                .frame(maxWidth: .infinity)
+                .keyboardShortcut(.defaultAction)
+                .disabled(serverURL.isEmpty || username.isEmpty || enteredSecret.isEmpty || isConnecting)
+            }
         }
-        .padding()
         .frame(minWidth: 500, minHeight: 400)
+        .background(LuneColor.ground)
         .certificateTrustPrompt($untrustedCertificate) {
             Task { await connect() }
         }
+        #if DEBUG
+        .task {
+            guard let scenario = SnapshotState.current else { return }
+            serverURL = "https://music.example.com"
+            username = "demo-listener"
+            password = "demo-password"
+            isConnecting = scenario == .connecting
+            if scenario == .connectError { error = "Couldn't reach the server. Check the address and try again." }
+            if scenario == .certificate || scenario == .certificateChanged {
+                try? await Task.sleep(for: .milliseconds(300))
+                let fixture = SnapshotFixtures.certificate
+                untrustedCertificate = UntrustedCertificate(host: fixture.host, fingerprint: fixture.fingerprint,
+                                                            changed: scenario == .certificateChanged)
+            }
+        }
+        #endif
     }
 
     private var enteredSecret: String { signInMethod == .apiKey ? apiKey : password }

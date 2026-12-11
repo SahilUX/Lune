@@ -118,6 +118,9 @@ final class PlayerEngine {
     /// Current position read straight from AVPlayer. `currentTime` only updates every 0.5s,
     /// so views that draw a moving progress bar sample this each frame instead.
     func livePosition() -> Double {
+        #if DEBUG
+        if let snapshotPosition { return snapshotPosition }
+        #endif
         let t = avPlayer.currentTime().seconds
         return t.isFinite ? max(t, 0) : currentTime
     }
@@ -142,6 +145,23 @@ final class PlayerEngine {
             self.queue[i].isStarred = starred
         }
     }
+
+    #if DEBUG
+    /// Set by snapshot mode only: a fixed position, since nothing is really playing.
+    private var snapshotPosition: Double?
+
+    /// Puts the player in a state for a demo screenshot without loading or playing anything.
+    func snapshotLoad(queue: [Song], index: Int, isPlaying: Bool, position: Double, lyrics: LyricsData?) {
+        guard SnapshotMode.isActive else { return }
+        self.queue = queue
+        currentIndex = index
+        self.isPlaying = isPlaying
+        currentTime = position
+        snapshotPosition = position
+        duration = Double(queue.indices.contains(index) ? queue[index].duration : 0)
+        currentLyrics = lyrics
+    }
+    #endif
 
     // MARK: - Queue Management
 

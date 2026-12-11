@@ -55,6 +55,9 @@ enum KeychainStore {
 
     /// Returns nil when the item is missing or can't be read.
     static func get(_ secret: StoredSecret) -> String? {
+        #if DEBUG
+        if SnapshotMode.isActive { return nil }  // demo screenshots never touch the Keychain
+        #endif
         var query = baseQuery(secret)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -74,6 +77,9 @@ enum KeychainStore {
     }
 
     static func set(_ value: String, for secret: StoredSecret) throws {
+        #if DEBUG
+        if SnapshotMode.isActive { return }
+        #endif
         let data = Data(value.utf8)
         let update: [String: Any] = [kSecValueData as String: data]
         var status = SecItemUpdate(baseQuery(secret) as CFDictionary, update as CFDictionary)
@@ -87,6 +93,9 @@ enum KeychainStore {
     }
 
     static func delete(_ secret: StoredSecret) throws {
+        #if DEBUG
+        if SnapshotMode.isActive { return }
+        #endif
         let status = SecItemDelete(baseQuery(secret) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError.unexpectedStatus(status)

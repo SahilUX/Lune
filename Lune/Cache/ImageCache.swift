@@ -16,13 +16,19 @@ actor ImageCache {
         // Bound by decoded size, not count: an 800px cover is about 2.5 MB in memory.
         memory.totalCostLimit = 128 * 1024 * 1024
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let dir = appSupport.appendingPathComponent("Lune/ArtCache", isDirectory: true)
+        var dir = appSupport.appendingPathComponent("Lune/ArtCache", isDirectory: true)
+        #if DEBUG
+        if SnapshotMode.isActive { dir = SnapshotMode.scratchDirectory.appendingPathComponent("ArtCache", isDirectory: true) }
+        #endif
         diskDir = dir
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         Task.detached(priority: .utility) { Self.pruneDisk(in: dir) }
     }
 
     func image(for id: String, size: Int = 300) async -> NSImage? {
+        #if DEBUG
+        if SnapshotMode.isActive { return SnapshotFixtures.artwork(for: id, size: size) }
+        #endif
         // Namespaced per server so two servers that reuse a cover ID never share a file.
         let name = "\(SubsonicClient.shared.cacheNamespace)_\(id)_\(size)"
         let key = name as NSString
@@ -108,10 +114,11 @@ actor ImageCache {
     }
 }
 
+/// Cover art from the server. The image edge is the tile: no shadow, no outline.
 struct AsyncArtwork: View {
     let coverArtId: String?
     var size: Int = 300
-    var cornerRadius: CGFloat = 8
+    var cornerRadius: CGFloat = LuneMetric.radiusSmall
 
     @State private var image: NSImage?
 
@@ -122,15 +129,53 @@ struct AsyncArtwork: View {
                     .resizable()
                     .aspectRatio(1, contentMode: .fill)
             } else {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(.quaternary)
-                    .overlay { Image(systemName: "music.note").foregroundStyle(.tertiary) }
+                Rectangle()
+                    .fill(LuneColor.fill)
+                    .overlay { Image(systemName: "music.note").foregroundStyle(LuneColor.inkMuted) }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .task(id: coverArtId) {
-            guard let id = coverArtId else { return }
+            guard let id = coverArtId else { image = nil; return }
             image = await ImageCache.shared.image(for: id, size: size)
+        }
+    }
+}
+
+/// Artwork from a web address, such as Last.fm's images.
+struct RemoteArtwork: View {
+    let url: URL?
+    var cornerRadius: CGFloat = LuneMetric.radiusSmall
+    var placeholderSymbol = "music.note"
+
+    var body: some View {
+        Group {
+            #if DEBUG
+            if let fixture = SnapshotFixtures.artwork(for: url, size: 200) {
+                Image(nsImage: fixture).resizable().aspectRatio(1, contentMode: .fill)
+            } else {
+                remote
+            }
+            #else
+            remote
+            #endif
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+
+    private var placeholder: some View {
+        Rectangle()
+            .fill(LuneColor.fill)
+            .overlay { Image(systemName: placeholderSymbol).foregroundStyle(LuneColor.inkMuted) }
+    }
+
+    private var remote: some View {
+        AsyncImage(url: url) { phase in
+            if case .success(let image) = phase {
+                image.resizable().aspectRatio(1, contentMode: .fill)
+            } else {
+                placeholder
+            }
         }
     }
 }
