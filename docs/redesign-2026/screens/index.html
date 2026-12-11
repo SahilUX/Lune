@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lune redesign 2026: before and after</title>
+<style>
+  :root { --ground:#fff; --ink:#111; --muted:#555; --fill:#f0f0f0; --rule:#e2e2e2; --focus:#1F35C9; }
+  @media (prefers-color-scheme: dark) { :root { --ground:#111; --ink:#fff; --muted:#bdbdbd; --fill:#242424; --rule:#333; --focus:#C6E33A; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--ground); color:var(--ink); font:15px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width:1400px; margin:0 auto; padding:40px 24px 80px; }
+  h1 { font-size:40px; line-height:1.1; margin:0 0 8px; font-weight:900; letter-spacing:-0.02em; }
+  h2 { font-size:26px; margin:56px 0 8px; font-weight:900; letter-spacing:-0.01em; }
+  h3 { font-size:17px; margin:32px 0 10px; }
+  p, li { color:var(--muted); max-width:70ch; }
+  a { color:var(--ink); }
+  a:focus-visible, button:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+  nav ul { list-style:none; padding:0; display:flex; flex-wrap:wrap; gap:8px 16px; }
+  .toggle { display:inline-flex; gap:4px; padding:4px; background:var(--fill); border-radius:10px; margin:16px 0 0; }
+  .toggle button { border:0; background:transparent; color:var(--ink); font:inherit; font-weight:600; padding:6px 14px; border-radius:7px; cursor:pointer; }
+  .toggle button[aria-pressed="true"] { background:var(--ink); color:var(--ground); }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+  figure { margin:0; }
+  figcaption { font-size:13px; color:var(--muted); margin:0 0 6px; font-weight:600; }
+  img { width:100%; height:auto; display:block; border:1px solid var(--rule); border-radius:8px; background:#fff; }
+  body[data-appearance="light"] .dark, body[data-appearance="dark"] .light { display:none; }
+  @media (max-width: 800px) { .pair { grid-template-columns:1fr; } }
+</style>
+</head>
+<body data-appearance="light">
+<main>
+<h1>Lune redesign 2026</h1>
+<p>Every screen before and after the redesign, in light and dark. The screenshots come from the Debug snapshot harness (<code>Lune/Utilities/SnapshotMode.swift</code>) with invented fixtures: no real server, Keychain or Last.fm account. The rules are in <code>DESIGN.md</code>, section 1, which follows section 1e of the sahilsaleem.com brand design doc.</p>
+<div class="toggle" role="group" aria-label="Appearance">
+  <button type="button" data-set="light" aria-pressed="true">Light</button>
+  <button type="button" data-set="dark" aria-pressed="false">Dark</button>
+</div>
+<h3>Capture notes</h3>
+<ul>
+  <li>The capture can't draw the Liquid Glass sidebar, so the harness renders the sidebar again and lays it over the window. In the before shots the selected sidebar row comes out as a solid block with no text. That is a capture artefact, not the old design.</li>
+  <li>Before the redesign, album, artist and genre details were full pages; after, they open in a drawer over their list. The before "Open-source licences" shot shows the About page, because the old About window had no hook for the harness to open the licences.</li>
+  <li>The old Last.fm cards loaded artwork with <code>AsyncImage</code>, which the harness can't feed, so the before stats shots have empty tiles.</li>
+  <li>Sheets and alerts are drawn over their window with a light dim. Over the queue sheet the sidebar isn't dimmed; that is also the capture, not the app.</li>
+</ul>
+<nav aria-label="Sections"><ul>
+<li><a href="#library">Library</a></li>
+<li><a href="#queue-and-players">Queue and players</a></li>
+<li><a href="#connect">Connect</a></li>
+<li><a href="#settings">Settings</a></li>
+<li><a href="#last-fm-stats">Last.fm stats</a></li>
+<li><a href="#about">About</a></li>
+</ul></nav>
+<h2 id="library">Library</h2>
+<h3 id="albums">Albums</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/albums-light.png" alt="Albums, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/albums-light.png" alt="Albums, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/albums-dark.png" alt="Albums, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/albums-dark.png" alt="Albums, after, dark appearance"></figure>
+</div>
+<h3 id="album-list">Albums as a list</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/album-list-light.png" alt="Albums as a list, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/album-list-light.png" alt="Albums as a list, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/album-list-dark.png" alt="Albums as a list, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/album-list-dark.png" alt="Albums as a list, after, dark appearance"></figure>
+</div>
+<h3 id="artists">Artists</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/artists-light.png" alt="Artists, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/artists-light.png" alt="Artists, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/artists-dark.png" alt="Artists, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/artists-dark.png" alt="Artists, after, dark appearance"></figure>
+</div>
+<h3 id="artist">Artist details</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/artist-light.png" alt="Artist details, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/artist-light.png" alt="Artist details, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/artist-dark.png" alt="Artist details, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/artist-dark.png" alt="Artist details, after, dark appearance"></figure>
+</div>
+<h3 id="album">Album details</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/album-light.png" alt="Album details, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/album-light.png" alt="Album details, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/album-dark.png" alt="Album details, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/album-dark.png" alt="Album details, after, dark appearance"></figure>
+</div>
+<h3 id="songs">Songs</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/songs-light.png" alt="Songs, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/songs-light.png" alt="Songs, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/songs-dark.png" alt="Songs, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/songs-dark.png" alt="Songs, after, dark appearance"></figure>
+</div>
+<h3 id="genres">Genres</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/genres-light.png" alt="Genres, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/genres-light.png" alt="Genres, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/genres-dark.png" alt="Genres, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/genres-dark.png" alt="Genres, after, dark appearance"></figure>
+</div>
+<h3 id="genre">Genre details</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/genre-light.png" alt="Genre details, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/genre-light.png" alt="Genre details, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/genre-dark.png" alt="Genre details, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/genre-dark.png" alt="Genre details, after, dark appearance"></figure>
+</div>
+<h3 id="favorites">Favorites</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/favorites-light.png" alt="Favorites, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/favorites-light.png" alt="Favorites, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/favorites-dark.png" alt="Favorites, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/favorites-dark.png" alt="Favorites, after, dark appearance"></figure>
+</div>
+<h3 id="favorite-empty">No favorites</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/favorite-empty-light.png" alt="No favorites, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/favorite-empty-light.png" alt="No favorites, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/favorite-empty-dark.png" alt="No favorites, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/favorite-empty-dark.png" alt="No favorites, after, dark appearance"></figure>
+</div>
+<h3 id="playlist">Playlist</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/playlist-light.png" alt="Playlist, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/playlist-light.png" alt="Playlist, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/playlist-dark.png" alt="Playlist, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/playlist-dark.png" alt="Playlist, after, dark appearance"></figure>
+</div>
+<h3 id="playlist-error">Playlist failed to load</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/playlist-error-light.png" alt="Playlist failed to load, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/playlist-error-light.png" alt="Playlist failed to load, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/playlist-error-dark.png" alt="Playlist failed to load, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/playlist-error-dark.png" alt="Playlist failed to load, after, dark appearance"></figure>
+</div>
+<h3 id="loading">Library loading</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/loading-light.png" alt="Library loading, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/loading-light.png" alt="Library loading, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/loading-dark.png" alt="Library loading, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/loading-dark.png" alt="Library loading, after, dark appearance"></figure>
+</div>
+<h2 id="queue-and-players">Queue and players</h2>
+<h3 id="queue">Queue</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/queue-light.png" alt="Queue, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/queue-light.png" alt="Queue, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/queue-dark.png" alt="Queue, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/queue-dark.png" alt="Queue, after, dark appearance"></figure>
+</div>
+<h3 id="queue-empty">Empty queue</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/queue-empty-light.png" alt="Empty queue, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/queue-empty-light.png" alt="Empty queue, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/queue-empty-dark.png" alt="Empty queue, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/queue-empty-dark.png" alt="Empty queue, after, dark appearance"></figure>
+</div>
+<h3 id="idle">Not playing</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/idle-light.png" alt="Not playing, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/idle-light.png" alt="Not playing, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/idle-dark.png" alt="Not playing, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/idle-dark.png" alt="Not playing, after, dark appearance"></figure>
+</div>
+<h3 id="expanded">Expanded player</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/expanded-light.png" alt="Expanded player, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/expanded-light.png" alt="Expanded player, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/expanded-dark.png" alt="Expanded player, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/expanded-dark.png" alt="Expanded player, after, dark appearance"></figure>
+</div>
+<h3 id="record">Vinyl player</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/record-light.png" alt="Vinyl player, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/record-light.png" alt="Vinyl player, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/record-dark.png" alt="Vinyl player, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/record-dark.png" alt="Vinyl player, after, dark appearance"></figure>
+</div>
+<h3 id="lyrics">Lyrics</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/lyrics-light.png" alt="Lyrics, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/lyrics-light.png" alt="Lyrics, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/lyrics-dark.png" alt="Lyrics, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/lyrics-dark.png" alt="Lyrics, after, dark appearance"></figure>
+</div>
+<h3 id="no-lyrics">No lyrics</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/no-lyrics-light.png" alt="No lyrics, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/no-lyrics-light.png" alt="No lyrics, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/no-lyrics-dark.png" alt="No lyrics, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/no-lyrics-dark.png" alt="No lyrics, after, dark appearance"></figure>
+</div>
+<h3 id="full">Full player</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/full-light.png" alt="Full player, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/full-light.png" alt="Full player, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/full-dark.png" alt="Full player, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/full-dark.png" alt="Full player, after, dark appearance"></figure>
+</div>
+<h3 id="pip">Picture in picture</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/pip-light.png" alt="Picture in picture, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/pip-light.png" alt="Picture in picture, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/pip-dark.png" alt="Picture in picture, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/pip-dark.png" alt="Picture in picture, after, dark appearance"></figure>
+</div>
+<h3 id="menu">Menu bar player</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/menu-light.png" alt="Menu bar player, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/menu-light.png" alt="Menu bar player, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/menu-dark.png" alt="Menu bar player, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/menu-dark.png" alt="Menu bar player, after, dark appearance"></figure>
+</div>
+<h2 id="connect">Connect</h2>
+<h3 id="connect">Connect</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/connect-light.png" alt="Connect, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/connect-light.png" alt="Connect, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/connect-dark.png" alt="Connect, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/connect-dark.png" alt="Connect, after, dark appearance"></figure>
+</div>
+<h3 id="connect-error">Connection error</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/connect-error-light.png" alt="Connection error, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/connect-error-light.png" alt="Connection error, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/connect-error-dark.png" alt="Connection error, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/connect-error-dark.png" alt="Connection error, after, dark appearance"></figure>
+</div>
+<h3 id="certificate">Certificate trust</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/certificate-light.png" alt="Certificate trust, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/certificate-light.png" alt="Certificate trust, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/certificate-dark.png" alt="Certificate trust, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/certificate-dark.png" alt="Certificate trust, after, dark appearance"></figure>
+</div>
+<h3 id="certificate-changed">Certificate changed</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/certificate-changed-light.png" alt="Certificate changed, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/certificate-changed-light.png" alt="Certificate changed, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/certificate-changed-dark.png" alt="Certificate changed, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/certificate-changed-dark.png" alt="Certificate changed, after, dark appearance"></figure>
+</div>
+<h2 id="settings">Settings</h2>
+<h3 id="server">Settings: Server</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/server-light.png" alt="Settings: Server, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/server-light.png" alt="Settings: Server, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/server-dark.png" alt="Settings: Server, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/server-dark.png" alt="Settings: Server, after, dark appearance"></figure>
+</div>
+<h3 id="server-ok">Settings: Server, connection tested</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/server-ok-light.png" alt="Settings: Server, connection tested, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/server-ok-light.png" alt="Settings: Server, connection tested, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/server-ok-dark.png" alt="Settings: Server, connection tested, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/server-ok-dark.png" alt="Settings: Server, connection tested, after, dark appearance"></figure>
+</div>
+<h3 id="playback">Settings: Playback</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/playback-light.png" alt="Settings: Playback, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/playback-light.png" alt="Settings: Playback, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/playback-dark.png" alt="Settings: Playback, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/playback-dark.png" alt="Settings: Playback, after, dark appearance"></figure>
+</div>
+<h3 id="cache">Settings: Cache</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/cache-light.png" alt="Settings: Cache, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/cache-light.png" alt="Settings: Cache, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/cache-dark.png" alt="Settings: Cache, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/cache-dark.png" alt="Settings: Cache, after, dark appearance"></figure>
+</div>
+<h3 id="lastfm-account">Settings: Last.fm sign in</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/lastfm-account-light.png" alt="Settings: Last.fm sign in, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/lastfm-account-light.png" alt="Settings: Last.fm sign in, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/lastfm-account-dark.png" alt="Settings: Last.fm sign in, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/lastfm-account-dark.png" alt="Settings: Last.fm sign in, after, dark appearance"></figure>
+</div>
+<h3 id="lastfm-authorize">Settings: Last.fm authorize</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/lastfm-authorize-light.png" alt="Settings: Last.fm authorize, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/lastfm-authorize-light.png" alt="Settings: Last.fm authorize, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/lastfm-authorize-dark.png" alt="Settings: Last.fm authorize, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/lastfm-authorize-dark.png" alt="Settings: Last.fm authorize, after, dark appearance"></figure>
+</div>
+<h3 id="lastfm-error">Settings: Last.fm error</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/lastfm-error-light.png" alt="Settings: Last.fm error, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/lastfm-error-light.png" alt="Settings: Last.fm error, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/lastfm-error-dark.png" alt="Settings: Last.fm error, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/lastfm-error-dark.png" alt="Settings: Last.fm error, after, dark appearance"></figure>
+</div>
+<h3 id="lastfm-connected">Settings: Last.fm connected</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/lastfm-connected-light.png" alt="Settings: Last.fm connected, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/lastfm-connected-light.png" alt="Settings: Last.fm connected, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/lastfm-connected-dark.png" alt="Settings: Last.fm connected, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/lastfm-connected-dark.png" alt="Settings: Last.fm connected, after, dark appearance"></figure>
+</div>
+<h2 id="last-fm-stats">Last.fm stats</h2>
+<h3 id="stats">Last.fm: Recent</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/stats-light.png" alt="Last.fm: Recent, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/stats-light.png" alt="Last.fm: Recent, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/stats-dark.png" alt="Last.fm: Recent, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/stats-dark.png" alt="Last.fm: Recent, after, dark appearance"></figure>
+</div>
+<h3 id="stats-tracks">Last.fm: Top tracks</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/stats-tracks-light.png" alt="Last.fm: Top tracks, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/stats-tracks-light.png" alt="Last.fm: Top tracks, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/stats-tracks-dark.png" alt="Last.fm: Top tracks, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/stats-tracks-dark.png" alt="Last.fm: Top tracks, after, dark appearance"></figure>
+</div>
+<h3 id="stats-artists">Last.fm: Top artists</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/stats-artists-light.png" alt="Last.fm: Top artists, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/stats-artists-light.png" alt="Last.fm: Top artists, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/stats-artists-dark.png" alt="Last.fm: Top artists, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/stats-artists-dark.png" alt="Last.fm: Top artists, after, dark appearance"></figure>
+</div>
+<h3 id="stats-albums">Last.fm: Top albums</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/stats-albums-light.png" alt="Last.fm: Top albums, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/stats-albums-light.png" alt="Last.fm: Top albums, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/stats-albums-dark.png" alt="Last.fm: Top albums, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/stats-albums-dark.png" alt="Last.fm: Top albums, after, dark appearance"></figure>
+</div>
+<h3 id="stats-empty">Last.fm: No scrobbles</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/stats-empty-light.png" alt="Last.fm: No scrobbles, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/stats-empty-light.png" alt="Last.fm: No scrobbles, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/stats-empty-dark.png" alt="Last.fm: No scrobbles, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/stats-empty-dark.png" alt="Last.fm: No scrobbles, after, dark appearance"></figure>
+</div>
+<h3 id="stats-error">Last.fm: Error</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/stats-error-light.png" alt="Last.fm: Error, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/stats-error-light.png" alt="Last.fm: Error, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/stats-error-dark.png" alt="Last.fm: Error, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/stats-error-dark.png" alt="Last.fm: Error, after, dark appearance"></figure>
+</div>
+<h2 id="about">About</h2>
+<h3 id="about">About Lune</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/about-light.png" alt="About Lune, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/about-light.png" alt="About Lune, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/about-dark.png" alt="About Lune, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/about-dark.png" alt="About Lune, after, dark appearance"></figure>
+</div>
+<h3 id="licences">Open-source licences</h3>
+<div class="pair light">
+<figure><figcaption>Before, light</figcaption><img loading="lazy" src="before/licences-light.png" alt="Open-source licences, before, light appearance"></figure>
+<figure><figcaption>After, light</figcaption><img loading="lazy" src="after/licences-light.png" alt="Open-source licences, after, light appearance"></figure>
+</div>
+<div class="pair dark">
+<figure><figcaption>Before, dark</figcaption><img loading="lazy" src="before/licences-dark.png" alt="Open-source licences, before, dark appearance"></figure>
+<figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/licences-dark.png" alt="Open-source licences, after, dark appearance"></figure>
+</div>
+<h3>Cache cleared</h3><div class="pair light"><figure><figcaption>Before, light</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, light</figcaption><img loading="lazy" src="after/cache-cleared-light.png" alt="After cache-cleared"></figure></div><div class="pair dark"><figure><figcaption>Before, dark</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/cache-cleared-dark.png" alt="After cache-cleared"></figure></div>
+<h3>Connecting</h3><div class="pair light"><figure><figcaption>Before, light</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, light</figcaption><img loading="lazy" src="after/connecting-light.png" alt="After connecting"></figure></div><div class="pair dark"><figure><figcaption>Before, dark</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/connecting-dark.png" alt="After connecting"></figure></div>
+<h3>Focus</h3><div class="pair light"><figure><figcaption>Before, light</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, light</figcaption><img loading="lazy" src="after/focus-light.png" alt="After focus"></figure></div><div class="pair dark"><figure><figcaption>Before, dark</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/focus-dark.png" alt="After focus"></figure></div>
+<h3>Playlist album</h3><div class="pair light"><figure><figcaption>Before, light</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, light</figcaption><img loading="lazy" src="after/playlist-album-light.png" alt="After playlist-album"></figure></div><div class="pair dark"><figure><figcaption>Before, dark</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/playlist-album-dark.png" alt="After playlist-album"></figure></div>
+<h3>Search empty</h3><div class="pair light"><figure><figcaption>Before, light</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, light</figcaption><img loading="lazy" src="after/search-empty-light.png" alt="After search-empty"></figure></div><div class="pair dark"><figure><figcaption>Before, dark</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/search-empty-dark.png" alt="After search-empty"></figure></div>
+<h3>Search</h3><div class="pair light"><figure><figcaption>Before, light</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, light</figcaption><img loading="lazy" src="after/search-light.png" alt="After search"></figure></div><div class="pair dark"><figure><figcaption>Before, dark</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/search-dark.png" alt="After search"></figure></div>
+<h3>Search none</h3><div class="pair light"><figure><figcaption>Before, light</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, light</figcaption><img loading="lazy" src="after/search-none-light.png" alt="After search-none"></figure></div><div class="pair dark"><figure><figcaption>Before, dark</figcaption><p>No before capture: this state became reachable in this change.</p></figure><figure><figcaption>After, dark</figcaption><img loading="lazy" src="after/search-none-dark.png" alt="After search-none"></figure></div>
+
+</main>
+<script>
+  const buttons = document.querySelectorAll('.toggle button');
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      document.body.dataset.appearance = button.dataset.set;
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+    });
+  }
+</script>
+</body>
+</html>

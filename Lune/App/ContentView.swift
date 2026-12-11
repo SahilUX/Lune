@@ -4,10 +4,16 @@ import AppKit
 struct ContentView: View {
     @Environment(LibraryStore.self) private var library
     @State private var selectedSidebarItem: SidebarItem? = .albums
+    /// The page behind the drawer. A sidebar playlist opens as a drawer over it, so this is
+    /// the last selection that wasn't a playlist.
+    @State private var collectionItem: SidebarItem = .albums
+    /// Bumped by Find (Cmd-F) to put keyboard focus in the search field.
+    @State private var searchFocusRequest = 0
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var showNowPlaying = false
     @State private var showFullPlayer = false
     @State private var maxWindowSize = ScreenLimits.maxWindowSize
+    @State private var drawer = DrawerModel()
 
     var body: some View {
         Group {
@@ -29,6 +35,10 @@ struct ContentView: View {
                     .transition(.opacity)
             }
         }
+        .environment(drawer)
+        .environment(\.isDrawerCovered, isPlayerOverlayShown)
+        .focusedSceneValue(\.showSearch, library.serverConfig == nil ? nil : ShowSearchAction { showSearch() })
+        .luneWindowStyle()
         .animation(.easeInOut(duration: 0.25), value: showNowPlaying)
         .animation(.easeInOut(duration: 0.25), value: showFullPlayer)
         .frame(minWidth: 900, maxWidth: maxWindowSize.width, minHeight: 600, maxHeight: maxWindowSize.height)
@@ -38,25 +48,78 @@ struct ContentView: View {
         .background(WindowAccessor { MainWindow.shared.attach($0) })
         // The full player owns native full screen: opening it enters, closing it leaves.
         .onChange(of: showFullPlayer) { _, isFullPlayer in
+            #if DEBUG
+            if SnapshotMode.isActive { return }
+            #endif
             MainWindow.shared.setFullScreen(isFullPlayer)
             // Return to expanded player
             if !isFullPlayer { showNowPlaying = true }
         }
         .onAppear {
+            #if DEBUG
+            if let scenario = SnapshotState.current {
+                selectedSidebarItem = scenario.sidebarItem
+                showNowPlaying = [.expanded, .record, .lyrics, .noLyrics].contains(scenario)
+                showFullPlayer = scenario == .full
+                if scenario.sidebarItem == .search { searchFocusRequest += 1 }
+                // Open after the sidebar change above, which closes the drawer, has been handled.
+                if let route = scenario.drawerRoute, let first = route.first {
+                    DispatchQueue.main.async {
+                        drawer.open(first)
+                        for next in route.dropFirst() { drawer.push(next) }
+                    }
+                }
+            }
+            #endif
             // The user left full screen themselves (green button, Ctrl-Cmd-F).
             MainWindow.shared.onUnrequestedExit = {
                 withAnimation(.easeInOut(duration: 0.25)) { showFullPlayer = false }
             }
         }
-        // F key to open full-screen player
-        .onKeyPress("f") {
+        // A bare F opens the full player. Only a bare F: Cmd-F (Find) and other modified
+        // shortcuts, and typing an F into a text field, pass through untouched.
+        .onKeyPress(phases: .down) { press in
+            guard press.characters.lowercased() == "f",
+                  press.modifiers.isDisjoint(with: [.command, .control, .option, .shift]),
+                  !isEditingText,
+                  library.serverConfig != nil,
+                  !showFullPlayer else { return .ignored }
             openFullPlayer()
             return .handled
         }
     }
 
+    private var isPlayerOverlayShown: Bool { showNowPlaying || showFullPlayer }
+
+    /// True while a text field or text view has keyboard focus in the key window.
+    private var isEditingText: Bool {
+        NSApp.keyWindow?.firstResponder is NSText
+    }
+
     private func openFullPlayer() {
         showFullPlayer = true
+    }
+
+    /// Find: shows the Search page and focuses its field, closing any player overlay first.
+    private func showSearch() {
+        if showFullPlayer { showFullPlayer = false }
+        showNowPlaying = false
+        selectedSidebarItem = .search
+        searchFocusRequest += 1
+    }
+
+    /// Sidebar selection: a playlist opens over the current collection; anything else
+    /// becomes the collection and closes the drawer.
+    private func select(_ item: SidebarItem?) {
+        switch item {
+        case .playlist(let id):
+            if drawer.root != .playlist(id) { drawer.open(.playlist(id)) }
+        case let item?:
+            collectionItem = item
+            drawer.close()
+        case nil:
+            drawer.close()
+        }
     }
 
     // MARK: - Layout
@@ -66,35 +129,74 @@ struct ContentView: View {
             SidebarView(selection: $selectedSidebarItem)
         } detail: {
             NavigationStack {
-                destinationView(for: selectedSidebarItem)
+                destinationView(for: collectionItem)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(LuneColor.ground)
             }
+            // Details open in a drawer over the collection; the playback bar stays usable below.
+            .detailDrawerHost()
             // An inset (not an overlay) so scrollable content stops above the
             // floating bar and the last row can scroll clear of it.
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 NowPlayingBar(showNowPlaying: $showNowPlaying)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 14)
+                    .padding(.top, 4)
+                    .background(LuneColor.ground)
             }
-            .padding(.leading, 12)
+            .background(LuneColor.ground)
         }
-        .toolbar(showNowPlaying || showFullPlayer ? .hidden : .automatic, for: .windowToolbar)
+        .onChange(of: selectedSidebarItem) { _, item in select(item) }
+        // A playlist stays selected only while its drawer is open. When the drawer closes (Esc,
+        // Back, clicking outside), the selection goes back to the collection behind it.
+        .onChange(of: drawer.root) { _, root in
+            guard case .playlist(let id)? = selectedSidebarItem, root != .playlist(id) else { return }
+            selectedSidebarItem = collectionItem
+        }
+        // Every page draws its own large title, so the window toolbar would only be an empty
+        // strip above it. The sidebar toggle stays in View > Show/Hide Sidebar (Ctrl-Cmd-S).
+        .toolbar(.hidden, for: .windowToolbar)
+        // Hidden behind a player overlay: out of the keyboard loop and the accessibility tree.
+        .disabled(isPlayerOverlayShown)
+        .accessibilityHidden(isPlayerOverlayShown)
     }
 
     @ViewBuilder
-    private func destinationView(for item: SidebarItem?) -> some View {
+    private func destinationView(for item: SidebarItem) -> some View {
         switch item {
+        case .search:    SearchView(focusRequest: searchFocusRequest)
         case .artists:   ArtistListView()
         case .albums:    AlbumGridView()
         case .songs:     SongListView()
         case .genres:    GenreListView()
         case .favorites: FavoritesView()
         case .lastFMStats: LastFMStatsView()
-        case .playlist(let id): PlaylistDetailView(playlistId: id)
-        case nil:        AlbumGridView()
+        // Playlists open in the drawer and never become the collection; Albums is a fallback.
+        case .playlist:  AlbumGridView()
         }
     }
 }
 
+
+// MARK: - Find command
+
+/// Shows the Search page and focuses its field. Published by the main window so the Find
+/// menu command can reach it; nil (and the command disabled) before a server is set up.
+struct ShowSearchAction {
+    let perform: @MainActor () -> Void
+    @MainActor func callAsFunction() { perform() }
+}
+
+private struct ShowSearchKey: FocusedValueKey {
+    typealias Value = ShowSearchAction
+}
+
+extension FocusedValues {
+    var showSearch: ShowSearchAction? {
+        get { self[ShowSearchKey.self] }
+        set { self[ShowSearchKey.self] = newValue }
+    }
+}
 
 // MARK: - Main window
 

@@ -1,55 +1,42 @@
 import SwiftUI
 
-struct CompositePlaylistArt: View {
-    let songs: [Song]
-    let size: CGFloat = 36
+/// Up to four covers in a square, for a playlist with no cover of its own or a genre.
+struct CoverMosaic: View {
+    let coverArtIds: [String?]
 
     var body: some View {
-        if songs.count >= 4 {
-            GridArt(songs: Array(songs.prefix(4)), size: size)
-        } else if songs.count >= 2 {
-            GridArt(songs: songs + Array(repeating: songs[0], count: 4 - songs.count), size: size)
-        } else if let firstSong = songs.first {
-            AsyncArtwork(coverArtId: firstSong.coverArtId, size: Int(size * 2), cornerRadius: 4)
-                .frame(width: size, height: size)
-        } else {
-            RoundedRectangle(cornerRadius: 4)
-                .fill(.quaternary)
-                .overlay { Image(systemName: "music.note").foregroundStyle(.tertiary) }
-                .frame(width: size, height: size)
+        let covers = Array(coverArtIds.prefix(4))
+        GeometryReader { geo in
+            let half = (geo.size.width - 2) / 2
+            if covers.count >= 4 {
+                VStack(spacing: 2) {
+                    HStack(spacing: 2) {
+                        AsyncArtwork(coverArtId: covers[0], size: 200, cornerRadius: 0).frame(width: half, height: half)
+                        AsyncArtwork(coverArtId: covers[1], size: 200, cornerRadius: 0).frame(width: half, height: half)
+                    }
+                    HStack(spacing: 2) {
+                        AsyncArtwork(coverArtId: covers[2], size: 200, cornerRadius: 0).frame(width: half, height: half)
+                        AsyncArtwork(coverArtId: covers[3], size: 200, cornerRadius: 0).frame(width: half, height: half)
+                    }
+                }
+            } else {
+                AsyncArtwork(coverArtId: covers.first ?? nil, size: 400, cornerRadius: 0)
+                    .frame(width: geo.size.width, height: geo.size.width)
+            }
         }
+        .aspectRatio(1, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: LuneMetric.radiusSmall, style: .continuous))
+        .accessibilityHidden(true)
     }
 }
 
-struct GridArt: View {
+/// A small playlist thumbnail built from its songs' covers.
+struct CompositePlaylistArt: View {
     let songs: [Song]
-    let size: CGFloat
+    var size: CGFloat = 36
 
     var body: some View {
-        VStack(spacing: 1) {
-            HStack(spacing: 1) {
-                if songs.count > 0 {
-                    AsyncArtwork(coverArtId: songs[0].coverArtId, size: Int(size), cornerRadius: 2)
-                        .frame(width: size / 2, height: size / 2)
-                }
-                if songs.count > 1 {
-                    AsyncArtwork(coverArtId: songs[1].coverArtId, size: Int(size), cornerRadius: 2)
-                        .frame(width: size / 2, height: size / 2)
-                }
-            }
-            HStack(spacing: 1) {
-                if songs.count > 2 {
-                    AsyncArtwork(coverArtId: songs[2].coverArtId, size: Int(size), cornerRadius: 2)
-                        .frame(width: size / 2, height: size / 2)
-                }
-                if songs.count > 3 {
-                    AsyncArtwork(coverArtId: songs[3].coverArtId, size: Int(size), cornerRadius: 2)
-                        .frame(width: size / 2, height: size / 2)
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .cornerRadius(4)
-        .clipped()
+        CoverMosaic(coverArtIds: songs.map(\.coverArtId))
+            .frame(width: size, height: size)
     }
 }

@@ -17,7 +17,11 @@ actor TrackCache {
 
     init(directory: URL? = nil) {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        cacheDir = directory ?? appSupport.appendingPathComponent("Lune/TrackCache", isDirectory: true)
+        var defaultDir = appSupport.appendingPathComponent("Lune/TrackCache", isDirectory: true)
+        #if DEBUG
+        if SnapshotMode.isActive { defaultDir = SnapshotMode.scratchDirectory.appendingPathComponent("TrackCache", isDirectory: true) }
+        #endif
+        cacheDir = directory ?? defaultDir
         try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
     }
 

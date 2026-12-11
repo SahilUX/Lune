@@ -1,102 +1,62 @@
 import SwiftUI
 
-struct SkeletonLoader: View {
-    @State private var isAnimating = false
+/// A neutral placeholder block shown while data arrives. It pulses gently, and holds still
+/// when Reduce Motion is on.
+struct SkeletonBlock: View {
+    var cornerRadius: CGFloat = LuneMetric.radiusSmall
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dimmed = false
 
     var body: some View {
-        Rectangle()
-            .fill(
-                LinearGradient(
-                    gradient: Gradient(colors: [
-                        Color.gray.opacity(0.3),
-                        Color.gray.opacity(0.15),
-                        Color.gray.opacity(0.3)
-                    ]),
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-            .shimmer(isActive: isAnimating)
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(LuneColor.fill)
+            .opacity(dimmed ? 0.55 : 1)
             .onAppear {
-                withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
-                    isAnimating = true
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dimmed = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Placeholder rows for a song or scrobble list.
+struct SkeletonRows: View {
+    var count = 8
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(0..<count, id: \.self) { index in
+                HStack(spacing: 12) {
+                    SkeletonBlock().frame(width: 40, height: 40)
+                    VStack(alignment: .leading, spacing: 6) {
+                        SkeletonBlock(cornerRadius: 3).frame(width: CGFloat(180 + (index * 37) % 120), height: 12)
+                        SkeletonBlock(cornerRadius: 3).frame(width: CGFloat(110 + (index * 23) % 80), height: 10)
+                    }
+                    Spacer()
+                    SkeletonBlock(cornerRadius: 3).frame(width: 34, height: 10)
                 }
             }
-    }
-}
-
-struct SkeletonSongRow: View {
-    var body: some View {
-        HStack(spacing: 10) {
-            SkeletonLoader()
-                .frame(width: 36, height: 36)
-                .cornerRadius(4)
-
-            VStack(alignment: .leading, spacing: 6) {
-                SkeletonLoader()
-                    .frame(height: 14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                SkeletonLoader()
-                    .frame(height: 12)
-                    .frame(maxWidth: 200, alignment: .leading)
-            }
-
-            Spacer()
-
-            SkeletonLoader()
-                .frame(width: 30, height: 14)
         }
-        .padding(.vertical, 4)
+        .accessibilityElement()
+        .accessibilityLabel("Loading")
     }
 }
 
-struct SkeletonPlaylistRow: View {
+/// Placeholder tiles for a grid of albums.
+struct SkeletonTileGrid: View {
+    var count = 10
+
     var body: some View {
-        HStack(spacing: 10) {
-            SkeletonLoader()
-                .frame(width: 36, height: 36)
-                .cornerRadius(6)
-
-            VStack(alignment: .leading, spacing: 4) {
-                SkeletonLoader()
-                    .frame(height: 14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                SkeletonLoader()
-                    .frame(height: 12)
-                    .frame(maxWidth: 100, alignment: .leading)
+        LazyVGrid(columns: AlbumTile.columns, alignment: .leading, spacing: 28) {
+            ForEach(0..<count, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: LuneMetric.imageToTitle) {
+                    SkeletonBlock().aspectRatio(1, contentMode: .fit)
+                    SkeletonBlock(cornerRadius: 3).frame(height: 12).padding(.trailing, 40)
+                    SkeletonBlock(cornerRadius: 3).frame(width: 80, height: 10)
+                }
             }
         }
-        .padding(.vertical, 2)
-    }
-}
-
-extension View {
-    func shimmer(isActive: Bool) -> some View {
-        self.modifier(ShimmerModifier(isActive: isActive))
-    }
-}
-
-struct ShimmerModifier: ViewModifier {
-    let isActive: Bool
-
-    func body(content: Content) -> some View {
-        if isActive {
-            content
-                .mask(
-                    LinearGradient(
-                        gradient: Gradient(stops: [
-                            .init(color: .white.opacity(0), location: 0),
-                            .init(color: .white, location: 0.5),
-                            .init(color: .white.opacity(0), location: 1)
-                        ]),
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-        } else {
-            content
-        }
+        .accessibilityElement()
+        .accessibilityLabel("Loading")
     }
 }

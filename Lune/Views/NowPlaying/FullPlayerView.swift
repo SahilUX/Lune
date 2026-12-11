@@ -31,9 +31,8 @@ struct FullPlayerView: View {
                         if useRecord {
                             RecordView(coverArtId: song?.coverArtId, isPlaying: player.isPlaying, size: artSide)
                         } else {
-                            AsyncArtwork(coverArtId: song?.coverArtId, size: 1000, cornerRadius: artSide * 0.06)
+                            AsyncArtwork(coverArtId: song?.coverArtId, size: 1000, cornerRadius: LuneMetric.radiusControl)
                                 .frame(width: artSide, height: artSide)
-                                .shadow(color: .black.opacity(0.8), radius: 40, y: 20)
                         }
                     }
                     .animation(.easeInOut(duration: 0.3), value: useRecord)
@@ -43,17 +42,9 @@ struct FullPlayerView: View {
                             if let lyrics, !lyrics.isEmpty {
                                 LyricsPanelView(lyrics: lyrics, baseSize: lyricsSize)
                             } else {
-                                VStack(spacing: 12) {
-                                    Spacer()
-                                    Image(systemName: "text.bubble").font(.largeTitle).foregroundStyle(.tertiary)
-                                    Text(lyrics == nil ? "Loading…" : "No lyrics available")
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                }
+                                NoLyricsView(isLoading: lyrics == nil)
                             }
                         }
-                        // The stage is always on black, whatever the system appearance is.
-                        .environment(\.colorScheme, .dark)
                         .frame(width: lyricsWidth, height: size.height * 0.66)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
@@ -65,77 +56,73 @@ struct FullPlayerView: View {
             // Controls overlay — always fills the full frame so Spacer() works
             if showControls {
                 VStack(spacing: 0) {
-                    // ── Top bar ──────────────────────────────────────────
+                    // Top bar: Back on the left, the view choices on the right.
                     HStack(alignment: .center) {
                         Button {
                             withAnimation(.easeInOut(duration: 0.25)) { isShowing = false }
                         } label: {
-                            Image(systemName: "chevron.down.circle.fill")
-                                .font(.title2)
-                                .symbolRenderingMode(.hierarchical)
-                                .foregroundStyle(.white.opacity(0.8))
+                            Label("Back", systemImage: "chevron.left")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(LunePlainButtonStyle())
+                        .help("Back to the expanded player (Esc)")
 
                         Spacer()
 
-                        HStack(spacing: 14) {
-                            Toggle(isOn: $showLyrics.animation(.spring(duration: 0.35))) {
-                                Label(showLyrics ? "Hide Lyrics" : "Lyrics",
-                                      systemImage: showLyrics ? "text.bubble.fill" : "text.bubble")
+                        HStack(spacing: 12) {
+                            LuneSegmented(options: [("Artwork", false), ("Vinyl", true)],
+                                          selection: $useRecord.animation(.easeInOut(duration: 0.3)))
+                                .fixedSize()
+                                .accessibilityLabel("Artwork style")
+                            Button {
+                                withAnimation(.spring(duration: 0.35)) { showLyrics.toggle() }
+                            } label: {
+                                Label("Lyrics", systemImage: "quote.bubble")
+                                    .font(LuneFont.button)
+                                    .foregroundStyle(showLyrics ? LuneColor.onSelected : LuneColor.ink)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 36)
+                                    .background(showLyrics ? LuneColor.selectedFill : LuneColor.fill,
+                                                in: RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous))
                             }
-                            .toggleStyle(.button)
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .tint(showLyrics ? .accentColor : nil)
-
-                            Toggle(isOn: $useRecord.animation(.easeInOut(duration: 0.3))) {
-                                Label(useRecord ? "Album Art" : "Vinyl",
-                                      systemImage: useRecord ? "square.fill" : "record.circle")
-                            }
-                            .toggleStyle(.button)
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(LuneBareButtonStyle())
+                            .accessibilityValue(showLyrics ? "Shown" : "Hidden")
                         }
-                        .colorScheme(.dark)
                     }
-                    .padding(.horizontal, 28)
-                    .padding(.top, 24)
+                    .padding(.horizontal, 36)
+                    .padding(.top, 28)
 
                     Spacer()
 
                     // ── Bottom controls ───────────────────────────────────
                     VStack(spacing: 14) {
-                        VStack(spacing: 3) {
-                            Text(song?.title ?? "Not Playing")
-                                .font(.title2.bold()).foregroundStyle(.white)
+                        VStack(spacing: 6) {
+                            Text(song?.title ?? "Not playing")
+                                .font(LuneFont.display)
                                 .lineLimit(1)
-                            Text(song?.artist ?? "")
-                                .font(.title3).foregroundStyle(.white.opacity(0.7))
+                            Text(song.map { "\($0.artist) · \($0.album)" } ?? "")
+                                .font(LuneFont.title)
+                                .foregroundStyle(LuneColor.inkMuted)
                                 .lineLimit(1)
                         }
 
                         SeekBar()
                             .frame(maxWidth: 900)
-                            .colorScheme(.dark)
 
-                        HStack(spacing: 44) {
-                            FullPlayerShuffleButton()
-                            FullPlayerSkipBackButton()
+                        HStack(spacing: 28) {
+                            ShuffleButton()
+                            SkipBackButton()
                             FullPlayerPlayPauseButton()
-                            FullPlayerSkipForwardButton()
-                            FullPlayerRepeatButton()
+                            SkipForwardButton()
+                            RepeatButton()
                         }
 
-                        VolumeSlider().frame(maxWidth: 220).colorScheme(.dark)
+                        VolumeSlider().frame(maxWidth: 220)
                     }
-                    .padding(.bottom, 48)
+                    .padding(.top, 28)
+                    .padding(.bottom, 44)
                     .padding(.horizontal, 60)
-                    .background(
-                        LinearGradient(colors: [.clear, .black.opacity(0.85)],
-                                       startPoint: .top, endPoint: .bottom)
-                        .ignoresSafeArea()
-                    )
+                    .frame(maxWidth: .infinity)
+                    .background(Color.black.ignoresSafeArea())
                     .ignoresSafeArea(edges: .bottom)
                 }
                 // *** This is the key fix: controls VStack must fill the whole frame ***
@@ -166,6 +153,9 @@ struct FullPlayerView: View {
         .animation(.easeInOut(duration: 0.3), value: showControls)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
+        // The listening space stays dark in both appearances.
+        .environment(\.colorScheme, .dark)
+        .foregroundStyle(LuneColor.ink)
     }
 
     private func revealControls() {
@@ -246,9 +236,10 @@ private struct LyricRow: View {
     let baseSize: CGFloat
 
     var body: some View {
+        // The current line is larger, heavier and full contrast; no coloured stripe.
         Text(text)
-            .font(.system(size: isCurrent ? baseSize * 1.35 : baseSize, weight: isCurrent ? .bold : .regular))
-            .foregroundStyle(isCurrent ? Color.primary : Color.secondary.opacity(0.5))
+            .font(LuneFont.archivo(isCurrent ? baseSize * 1.35 : baseSize, weight: isCurrent ? 800 : 400))
+            .foregroundStyle(isCurrent ? LuneColor.ink : LuneColor.inkMuted.opacity(0.75))
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             // Only the rows that actually change animate.
@@ -256,37 +247,9 @@ private struct LyricRow: View {
     }
 }
 
-// MARK: - Full Player Button Variants (white, larger for full-screen mode)
+// MARK: - Full player play button
 
-struct FullPlayerShuffleButton: View {
-    @Environment(PlayerEngine.self) private var player
-
-    var body: some View {
-        Button {
-            player.isShuffling.toggle()
-            if player.isShuffling { player.shuffle() }
-        } label: {
-            Image(systemName: "shuffle")
-                .font(.title3)
-                .foregroundStyle(.white)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-struct FullPlayerSkipBackButton: View {
-    @Environment(PlayerEngine.self) private var player
-
-    var body: some View {
-        Button { player.skipBackward() } label: {
-            Image(systemName: "backward.fill")
-                .font(.title2)
-                .foregroundStyle(.white)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
+/// The full player's play button: white on the black stage, so it stays the brightest control.
 struct FullPlayerPlayPauseButton: View {
     @Environment(PlayerEngine.self) private var player
     @Environment(LibraryStore.self) private var library
@@ -302,42 +265,14 @@ struct FullPlayerPlayPauseButton: View {
                 player.togglePlayPause()
             }
         } label: {
-            Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                .font(.system(size: 58))
-                .foregroundStyle(.white)
+            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(Color.black)
+                .frame(width: 60, height: 60)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous))
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-    }
-}
-
-struct FullPlayerSkipForwardButton: View {
-    @Environment(PlayerEngine.self) private var player
-
-    var body: some View {
-        Button { player.skipForward() } label: {
-            Image(systemName: "forward.fill")
-                .font(.title2)
-                .foregroundStyle(.white)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-struct FullPlayerRepeatButton: View {
-    @Environment(PlayerEngine.self) private var player
-
-    var body: some View {
-        Button {
-            player.repeatMode = switch player.repeatMode {
-            case .none: .all
-            case .all: .one
-            case .one: .none
-            }
-        } label: {
-            Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
-                .font(.title3)
-                .foregroundStyle(.white)
-        }
-        .buttonStyle(.plain)
+        .buttonStyle(LuneBareButtonStyle())
+        .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
     }
 }

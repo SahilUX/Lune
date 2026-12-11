@@ -1,70 +1,73 @@
 import SwiftUI
 
+/// Server-wide search across artists, albums and songs, from the sidebar or Edit > Find
+/// (Cmd-F). Results open in the detail drawer.
 struct SearchView: View {
-    @Environment(PlayerEngine.self) private var player
+    /// Bumped by Find to move keyboard focus into the field.
+    var focusRequest = 0
+    @Environment(DrawerModel.self) private var drawer
     @State private var query = ""
     @State private var result: SearchResult?
     @State private var isSearching = false
 
     var body: some View {
-        NavigationStack {
-            VStack {
-                if query.isEmpty {
-                    ContentUnavailableView("Search Your Library", systemImage: "magnifyingglass",
-                                          description: Text("Type to search artists, albums, and songs."))
-                } else if isSearching {
-                    ProgressView().frame(width: 24, height: 24)
-                } else if let result {
-                    List {
-                        if !result.artists.isEmpty {
-                            Section("Artists") {
-                                ForEach(result.artists) { artist in
-                                    NavigationLink(value: artist) {
-                                        HStack {
-                                            AsyncArtwork(coverArtId: artist.coverArtId, size: 80, cornerRadius: 16)
-                                                .frame(width: 36, height: 36)
-                                            Text(artist.name)
-                                        }
+        LibraryPage(title: "Search", subtitle: "Artists, albums and songs on your server") {
+            LuneSearchField(prompt: "Search your library", text: $query, focusRequest: focusRequest)
+        } content: {
+            if query.isEmpty {
+                LibraryEmptyLine(text: "Type to search artists, albums and songs.")
+            } else if isSearching {
+                SkeletonRows(count: 6)
+            } else if let result, !(result.artists.isEmpty && result.albums.isEmpty && result.songs.isEmpty) {
+                VStack(alignment: .leading, spacing: LuneMetric.groupSpacing) {
+                    if !result.artists.isEmpty {
+                        section("Artists") {
+                            ForEach(result.artists) { artist in
+                                Button { drawer.open(.artist(artist)) } label: {
+                                    HStack(spacing: 14) {
+                                        AsyncArtwork(coverArtId: artist.coverArtId, size: 120, cornerRadius: 999)
+                                            .frame(width: 40, height: 40)
+                                            .clipShape(Circle())
+                                        Text(artist.name).font(LuneFont.bodyStrong)
+                                        Spacer()
                                     }
+                                    .padding(.vertical, 6)
+                                    .contentShape(Rectangle())
                                 }
-                            }
-                        }
-                        if !result.albums.isEmpty {
-                            Section("Albums") {
-                                ForEach(result.albums) { album in
-                                    NavigationLink(value: album) {
-                                        HStack {
-                                            AsyncArtwork(coverArtId: album.coverArtId, size: 80, cornerRadius: 6)
-                                                .frame(width: 36, height: 36)
-                                            VStack(alignment: .leading) {
-                                                Text(album.name)
-                                                Text(album.artist).font(.caption).foregroundStyle(.secondary)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if !result.songs.isEmpty {
-                            Section("Songs") {
-                                ForEach(result.songs) { song in
-                                    SongRow(song: song, showAlbum: true)
-                                }
+                                .buttonStyle(RowButtonStyle())
+                                .drawerOpener(.artist(artist))
                             }
                         }
                     }
-                    .listStyle(.plain)
+                    if !result.albums.isEmpty {
+                        section("Albums") {
+                            ForEach(result.albums) { album in
+                                AlbumListRow(album: album) { drawer.open(.album(album)) }
+                            }
+                        }
+                    }
+                    if !result.songs.isEmpty {
+                        section("Songs") {
+                            ForEach(result.songs) { song in
+                                SongRow(song: song, showAlbum: true)
+                            }
+                        }
+                    }
                 }
+            } else {
+                LibraryEmptyLine(text: "Nothing matches “\(query)”.")
             }
-            .navigationTitle("Search")
-            .searchable(text: $query, placement: .toolbar, prompt: "Artists, albums, songs")
-            .navigationDestination(for: Artist.self) { ArtistDetailView(artist: $0) }
-            .navigationDestination(for: Album.self) { AlbumDetailView(album: $0) }
         }
         // A new keystroke cancels the previous task, so a slow earlier search can never
         // overwrite a later one (or repopulate results after the field was cleared).
+        #if DEBUG
+        .onAppear { if let fixture = SnapshotState.current?.searchQuery { query = fixture } }
+        #endif
         .task(id: query) {
             guard !query.isEmpty else { result = nil; isSearching = false; return }
+            #if DEBUG
+            if SnapshotState.current != nil { result = SnapshotFixtures.search(query); return }
+            #endif
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             isSearching = true
@@ -72,6 +75,13 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
             result = found
             isSearching = false
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(LuneFont.section).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) { content() }
         }
     }
 }

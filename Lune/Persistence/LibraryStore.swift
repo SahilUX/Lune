@@ -102,6 +102,9 @@ final class LibraryStore {
     }
 
     private func loadServerConfig() {
+        #if DEBUG
+        if SnapshotMode.isActive { return }
+        #endif
         guard let data = UserDefaults.standard.data(forKey: "serverConfig"),
               let config = try? JSONDecoder().decode(ServerConfig.self, from: data) else { return }
         serverConfig = config
@@ -112,6 +115,9 @@ final class LibraryStore {
     // MARK: - Library Loading
 
     func loadLibrary() async {
+        #if DEBUG
+        if SnapshotMode.isActive { return }  // fixtures are set by the snapshot driver
+        #endif
         guard serverConfig != nil else { return }
         await MainActor.run { isLoading = true; error = nil }
         do {
@@ -150,12 +156,18 @@ final class LibraryStore {
     }
 
     func refreshStarred() async {
+        #if DEBUG
+        if SnapshotMode.isActive { return }
+        #endif
         if let updated = try? await SubsonicClient.shared.getStarred() {
             await MainActor.run { starredSongs = updated }
         }
     }
 
     func refreshPlaylists() async {
+        #if DEBUG
+        if SnapshotMode.isActive { return }
+        #endif
         guard serverConfig != nil else { return }
         if let updated = try? await SubsonicClient.shared.getPlaylists() {
             await MainActor.run { playlists = updated }

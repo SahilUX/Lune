@@ -4,173 +4,136 @@ import SwiftUI
 
 struct GenreListView: View {
     @Environment(LibraryStore.self) private var library
+    @Environment(DrawerModel.self) private var drawer
     @State private var sortByCount = false
     @State private var useGridView = true
 
-    private var genres: [(name: String, count: Int)] {
-        var map: [String: Int] = [:]
+    private struct GenreSummary {
+        let name: String
+        let songCount: Int
+        let albums: [Album]
+    }
+
+    private var genres: [GenreSummary] {
+        var map: [String: [Album]] = [:]
         for album in library.albums {
-            if let g = album.genre { map[g, default: 0] += album.songCount }
+            if let g = album.genre { map[g, default: []].append(album) }
         }
-        let pairs = map.map { (name: $0.key, count: $0.value) }
+        let summaries = map.map { GenreSummary(name: $0.key, songCount: $0.value.reduce(0) { $0 + $1.songCount }, albums: $0.value) }
         return sortByCount
-            ? pairs.sorted { $0.count > $1.count }
-            : pairs.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            ? summaries.sorted { $0.songCount > $1.songCount }
+            : summaries.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 140, maximum: 180), spacing: 20)]
+    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 24, alignment: .top)]
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if useGridView {
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: 20) {
-                            ForEach(genres, id: \.name) { genre in
-                                NavigationLink(value: genre.name) {
-                                    GenreCard(name: genre.name, count: genre.count)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(20)
-                    }
-                } else {
-                    List {
-                        ForEach(genres, id: \.name) { genre in
-                            NavigationLink(value: genre.name) {
-                                HStack(spacing: 12) {
-                                    ZStack {
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .fill(LinearGradient(
-                                                gradient: Gradient(colors: [
-                                                    Color.accentColor.opacity(0.2),
-                                                    Color.accentColor.opacity(0.05)
-                                                ]),
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            ))
-
-                                        Image(systemName: "music.note")
-                                            .font(.system(size: 14))
-                                            .foregroundStyle(Color.accentColor)
-                                    }
-                                    .frame(width: 32, height: 32)
-
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(genre.name)
-                                            .font(.body.weight(.medium))
-                                        Text("\(genre.count) songs")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-
-                                    Spacer()
+        let genres = genres
+        LibraryPage(title: "Genres", subtitle: genres.count == 1 ? "1 genre" : "\(genres.count) genres") {
+            HStack(spacing: 10) {
+                Menu {
+                    Button { sortByCount = false } label: { sortMenuLabel("Name", selected: !sortByCount) }
+                    Button { sortByCount = true } label: { sortMenuLabel("Song Count", selected: sortByCount) }
+                } label: {
+                    LuneMenuLabel(title: "Sort: \(sortByCount ? "Song Count" : "Name")")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                Spacer()
+                ViewModeToggle(useGrid: $useGridView)
+            }
+        } content: {
+            if genres.isEmpty && library.isLoading {
+                SkeletonTileGrid()
+            } else if genres.isEmpty {
+                LibraryEmptyLine(text: "No genres yet. Genres come from your albums' tags.")
+            } else if useGridView {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
+                    ForEach(genres, id: \.name) { genre in
+                        Button { drawer.open(.genre(genre.name)) } label: {
+                            VStack(alignment: .leading, spacing: LuneMetric.imageToTitle) {
+                                GenreArtwork(albums: genre.albums)
+                                    .aspectRatio(1, contentMode: .fit)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(genre.name).font(LuneFont.bodyStrong).lineLimit(2)
+                                    Text(summary(genre)).font(LuneFont.meta).foregroundStyle(LuneColor.inkMuted)
                                 }
                             }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(LuneBareButtonStyle())
+                        .drawerOpener(.genre(genre.name))
+                        .accessibilityLabel("\(genre.name), \(summary(genre))")
                     }
-                    .listStyle(.plain)
                 }
-            }
-            .navigationTitle("Genres")
-            .navigationDestination(for: String.self) { genre in
-                GenreDetailView(genre: genre, albums: library.albums.filter { $0.genre == genre })
-            }
-            .toolbar {
-                ToolbarItem {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { useGridView.toggle() }
-                    } label: {
-                        Image(systemName: useGridView ? "square.grid.2x2" : "line.3.horizontal")
-                            .font(.body)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.primary)
-                }
-                ToolbarItem {
-                    Menu {
-                        Button { sortByCount = false } label: {
-                            sortMenuLabel("Name", selected: !sortByCount)
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(genres, id: \.name) { genre in
+                        Button { drawer.open(.genre(genre.name)) } label: {
+                            HStack(spacing: 14) {
+                                GenreArtwork(albums: genre.albums)
+                                    .frame(width: 44, height: 44)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(genre.name).font(LuneFont.bodyStrong)
+                                    Text(summary(genre)).font(LuneFont.meta).foregroundStyle(LuneColor.inkMuted)
+                                }
+                                Spacer(minLength: 12)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(LuneColor.inkMuted)
+                            }
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
                         }
-                        Button { sortByCount = true } label: {
-                            sortMenuLabel("Song Count", selected: sortByCount)
-                        }
-                    } label: {
-                        Label("Sort", systemImage: "arrow.up.arrow.down")
+                        .buttonStyle(RowButtonStyle())
+                        .drawerOpener(.genre(genre.name))
                     }
                 }
             }
         }
     }
-}
 
-struct GenreCard: View {
-    let name: String
-    let count: Int
-
-    var body: some View {
-        VStack(alignment: .center, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(LinearGradient(
-                        gradient: Gradient(colors: [
-                            Color.accentColor.opacity(0.3),
-                            Color.accentColor.opacity(0.1)
-                        ]),
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ))
-
-                VStack(spacing: 8) {
-                    Image(systemName: "music.note")
-                        .font(.system(size: 32))
-                        .foregroundStyle(Color.accentColor)
-                    Text("\(count)")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(height: 120)
-
-            Text(name)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-        }
+    private func summary(_ genre: GenreSummary) -> String {
+        let songs = genre.songCount == 1 ? "1 song" : "\(genre.songCount) songs"
+        let albums = genre.albums.count == 1 ? "1 album" : "\(genre.albums.count) albums"
+        return "\(songs) · \(albums)"
     }
 }
 
+/// A genre's tile is made of its albums' covers: the artwork edge is the tile.
+struct GenreArtwork: View {
+    let albums: [Album]
+
+    var body: some View {
+        CoverMosaic(coverArtIds: albums.map(\.coverArtId))
+    }
+}
+
+/// A genre's albums, shown in the detail drawer.
 struct GenreDetailView: View {
     let genre: String
     let albums: [Album]
-    @Environment(PlayerEngine.self) private var player
+    @Environment(DrawerModel.self) private var drawer
     @State private var sortOrder = AlbumSortOrder.name
-
-    private var sorted: [Album] {
-        switch sortOrder {
-        case .name:   return albums.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        case .year:   return albums.sorted { ($0.year ?? 0) > ($1.year ?? 0) }
-        case .artist: return albums.sorted { $0.artist.localizedCaseInsensitiveCompare($1.artist) == .orderedAscending }
-        }
-    }
-
-    private let columns = [GridItem(.adaptive(minimum: 160, maximum: 200), spacing: 20)]
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 20) {
-                ForEach(sorted) { album in
-                    NavigationLink(value: album) {
-                        AlbumCard(album: album)
-                    }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: LuneMetric.groupSpacing) {
+                LunePageHeader(title: genre, subtitle: albums.count == 1 ? "1 album" : "\(albums.count) albums")
+                HStack {
+                    AlbumSortMenu(sortOrder: $sortOrder)
+                    Spacer()
+                }
+                LazyVGrid(columns: AlbumTile.columns, alignment: .leading, spacing: 28) {
+                    ForEach(AlbumSortOrder.sorted(albums, by: sortOrder)) { album in
+                        AlbumTile(album: album) { drawer.push(.album(album)) }
+                    }
                 }
             }
-            .padding(20)
+            .padding(.horizontal, LuneMetric.pagePadding)
+            .padding(.bottom, 24)
         }
-        .navigationTitle(genre)
-        .navigationDestination(for: Album.self) { AlbumDetailView(album: $0) }
-        .toolbar { AlbumSortMenu(sortOrder: $sortOrder) }
     }
 }
 
@@ -188,43 +151,48 @@ struct FavoritesView: View {
                 $0.title.localizedCaseInsensitiveContains(searchText) ||
                 $0.artist.localizedCaseInsensitiveContains(searchText)
             }
-        switch sortOrder {
-        case .title:    return filtered.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        case .artist:   return filtered.sorted { $0.artist.localizedCaseInsensitiveCompare($1.artist) == .orderedAscending }
-        case .album:    return filtered.sorted { $0.album.localizedCaseInsensitiveCompare($1.album) == .orderedAscending }
-        case .duration: return filtered.sorted { $0.duration < $1.duration }
-        }
+        return SongSortOrder.sorted(filtered, by: sortOrder)
     }
 
     var body: some View {
+        let songs = songs
         Group {
             if library.starredSongs.isEmpty && !library.isLoading {
-                ContentUnavailableView(
-                    "No Favorites Yet",
-                    systemImage: "heart",
-                    description: Text("Star songs to add them here.")
-                )
+                LibraryPage(title: "Favorites") {
+                    EmptyView()
+                } content: {
+                    LuneMessageView(
+                        title: "No favorites yet",
+                        message: "Select the heart on any song and it appears here, ready to shuffle.",
+                        systemImage: "heart")
+                }
             } else {
-                List {
-                    ForEach(songs) { song in
-                        SongRow(song: song, showAlbum: true)
+                LibraryPage(title: "Favorites",
+                            subtitle: library.starredSongs.count == 1 ? "1 song" : "\(library.starredSongs.count) songs") {
+                    HStack(spacing: 10) {
+                        LuneSearchField(prompt: "Search favorites", text: $searchText)
+                        SongSortMenu(sortOrder: $sortOrder)
+                        Button {
+                            var shuffled = songs
+                            shuffled.shuffle()
+                            player.play(songs: shuffled, startingAt: 0)
+                        } label: { Label("Shuffle", systemImage: "shuffle") }
+                        .buttonStyle(LunePrimaryButtonStyle(fullWidth: false))
+                        .fixedSize()
+                        .disabled(songs.isEmpty)
+                    }
+                } content: {
+                    if songs.isEmpty {
+                        LibraryEmptyLine(text: "No favorites match that search.")
+                    } else {
+                        LazyVStack(spacing: 0) {
+                            ForEach(songs) { song in
+                                SongRow(song: song, showAlbum: true)
+                            }
+                        }
                     }
                 }
-                .listStyle(.plain)
             }
-        }
-        .navigationTitle("Favorites")
-        .searchable(text: $searchText, prompt: "Search favorites")
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    var shuffled = songs
-                    shuffled.shuffle()
-                    player.play(songs: shuffled, startingAt: 0)
-                } label: { Label("Shuffle", systemImage: "shuffle") }
-                .disabled(songs.isEmpty)
-            }
-            ToolbarItem { SongSortMenu(sortOrder: $sortOrder) }
         }
         .task { await library.refreshStarred() }
     }
@@ -236,6 +204,14 @@ enum AlbumSortOrder: String, CaseIterable {
     case name = "Name"
     case artist = "Artist"
     case year = "Year"
+
+    static func sorted(_ albums: [Album], by order: AlbumSortOrder) -> [Album] {
+        switch order {
+        case .name:   return albums.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        case .artist: return albums.sorted { $0.artist.localizedCaseInsensitiveCompare($1.artist) == .orderedAscending }
+        case .year:   return albums.sorted { ($0.year ?? 0) > ($1.year ?? 0) }
+        }
+    }
 }
 
 enum SongSortOrder: String, CaseIterable {
@@ -243,6 +219,15 @@ enum SongSortOrder: String, CaseIterable {
     case artist = "Artist"
     case album = "Album"
     case duration = "Duration"
+
+    static func sorted(_ songs: [Song], by order: SongSortOrder) -> [Song] {
+        switch order {
+        case .title:    return songs.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .artist:   return songs.sorted { $0.artist.localizedCaseInsensitiveCompare($1.artist) == .orderedAscending }
+        case .album:    return songs.sorted { $0.album.localizedCaseInsensitiveCompare($1.album) == .orderedAscending }
+        case .duration: return songs.sorted { $0.duration < $1.duration }
+        }
+    }
 }
 
 struct AlbumSortMenu: View {
@@ -255,8 +240,12 @@ struct AlbumSortMenu: View {
                 }
             }
         } label: {
-            Label("Sort by \(sortOrder.rawValue)", systemImage: "arrow.up.arrow.down")
+            LuneMenuLabel(title: "Sort: \(sortOrder.rawValue)")
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Sort by \(sortOrder.rawValue)")
     }
 }
 
@@ -270,13 +259,17 @@ struct SongSortMenu: View {
                 }
             }
         } label: {
-            Label("Sort by \(sortOrder.rawValue)", systemImage: "arrow.up.arrow.down")
+            LuneMenuLabel(title: "Sort: \(sortOrder.rawValue)")
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Sort by \(sortOrder.rawValue)")
     }
 }
 
 @ViewBuilder
-private func sortMenuLabel(_ title: String, selected: Bool) -> some View {
+func sortMenuLabel(_ title: String, selected: Bool) -> some View {
     if selected {
         Label(title, systemImage: "checkmark")
     } else {
