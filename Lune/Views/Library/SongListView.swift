@@ -184,7 +184,6 @@ struct SongRow: View {
                     try await SubsonicClient.shared.star(id: id)
                 }
                 await library.refreshStarred()
-                starredOverride = nil
             } catch {
                 starredOverride = wasStarred
             }

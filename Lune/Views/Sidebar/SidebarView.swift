@@ -25,7 +25,16 @@ struct SidebarView: View {
         Self.destinations.map(\.item) + library.playlists.map { .playlist($0.id) } + [.settings, .about]
     }
 
+    /// The ring is for keyboard use only (1f.0): a click focuses the column without it.
+    @State private var usingKeyboard = false
+
+    private func focusFromClick() {
+        usingKeyboard = false
+        isFocused = true
+    }
+
     private func move(_ direction: MoveCommandDirection) {
+        usingKeyboard = true
         let items = orderedItems
         guard !items.isEmpty else { return }
         let current = selection.flatMap { items.firstIndex(of: $0) }
@@ -57,7 +66,8 @@ struct SidebarView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Self.destinations, id: \.title) { destination in
                         SidebarRow(title: destination.title, systemImage: destination.icon,
-                                   isSelected: selection == destination.item, showsFocus: isFocused) {
+                                   isSelected: selection == destination.item, showsFocus: isFocused && usingKeyboard) {
+                            focusFromClick()
                             selection = destination.item
                         }
                         .keyboardShortcut(destination.key, modifiers: .command)
@@ -70,7 +80,8 @@ struct SidebarView: View {
                             .padding(.bottom, 6)
                         ForEach(library.playlists) { playlist in
                             SidebarRow(title: playlist.name, systemImage: "music.note.list",
-                                       isSelected: selection == .playlist(playlist.id), showsFocus: isFocused) {
+                                       isSelected: selection == .playlist(playlist.id), showsFocus: isFocused && usingKeyboard) {
+                                focusFromClick()
                                 selection = .playlist(playlist.id)
                             }
                         }
@@ -82,10 +93,12 @@ struct SidebarView: View {
             .scrollIndicators(.never)
 
             VStack(alignment: .leading, spacing: 2) {
-                SidebarRow(title: "Settings", systemImage: "gearshape", isSelected: selection == .settings, showsFocus: isFocused) {
+                SidebarRow(title: "Settings", systemImage: "gearshape", isSelected: selection == .settings, showsFocus: isFocused && usingKeyboard) {
+                    focusFromClick()
                     selection = .settings
                 }
-                SidebarRow(title: "About Lune", systemImage: "info.circle", isSelected: selection == .about, showsFocus: isFocused) {
+                SidebarRow(title: "About Lune", systemImage: "info.circle", isSelected: selection == .about, showsFocus: isFocused && usingKeyboard) {
+                    focusFromClick()
                     selection = .about
                 }
             }
@@ -99,6 +112,8 @@ struct SidebarView: View {
         .focusable()
         .focused($isFocused)
         .focusEffectDisabled()
+        // Tabbing in is keyboard use too.
+        .onChange(of: isFocused) { _, focused in if focused && !usingKeyboard { usingKeyboard = NSApp.currentEvent?.type == .keyDown } }
         .onMoveCommand(perform: move)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sidebar")

@@ -23,7 +23,8 @@ struct AboutCommands: Commands {
     @MainActor
     private func show(_ item: SidebarItem) {
         AppRouter.shared.reveal(item)
-        if let window = MainWindow.shared.window, window.isVisible {
+        if let window = MainWindow.shared.window, window.isVisible || window.isMiniaturized {
+            if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
         } else {
             openWindow(id: MainWindow.sceneID)
