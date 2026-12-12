@@ -28,7 +28,10 @@ struct SidebarView: View {
     /// The ring is for keyboard use only (1f.0): a click focuses the column without it.
     @State private var usingKeyboard = false
 
+    /// A row was activated. Only a click moves focus into the column; Command-1 to Command-7
+    /// leave focus where it is.
     private func focusFromClick() {
+        guard let type = NSApp.currentEvent?.type, type == .leftMouseUp || type == .leftMouseDown else { return }
         usingKeyboard = false
         isFocused = true
     }
@@ -113,7 +116,10 @@ struct SidebarView: View {
         .focused($isFocused)
         .focusEffectDisabled()
         // Tabbing in is keyboard use too.
-        .onChange(of: isFocused) { _, focused in if focused && !usingKeyboard { usingKeyboard = NSApp.currentEvent?.type == .keyDown } }
+        .onChange(of: isFocused) { _, focused in
+            // Best effort: a Tab shows the ring at once; otherwise the first arrow key does.
+            usingKeyboard = focused && NSApp.currentEvent?.type == .keyDown
+        }
         .onMoveCommand(perform: move)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sidebar")

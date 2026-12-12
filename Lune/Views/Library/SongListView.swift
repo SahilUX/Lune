@@ -185,7 +185,7 @@ struct SongRow: View {
                 }
                 await library.refreshStarred()
             } catch {
-                starredOverride = wasStarred
+                starredOverride = nil
             }
         }
     }
