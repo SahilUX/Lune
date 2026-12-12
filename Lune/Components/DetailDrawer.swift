@@ -88,7 +88,7 @@ struct DetailDrawerHost: ViewModifier {
                 GeometryReader { geo in
                     ZStack(alignment: .trailing) {
                         if drawer.isOpen {
-                            Color.black.opacity(0.32)
+                            LuneColor.scrim
                                 .contentShape(Rectangle())
                                 .onTapGesture { drawer.close() }
                                 .accessibilityHidden(true)
@@ -112,15 +112,33 @@ private struct DetailDrawerPanel: View {
     @Environment(\.isDrawerCovered) private var isCovered
     @FocusState private var backFocused: Bool
 
+    /// 1f.11: the drawer's left corners are rounded 28.
+    private static let shape = UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 28,
+                                                      bottomTrailingRadius: 0, topTrailingRadius: 0,
+                                                      style: .continuous)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // The 1f.3 bar, built inline on `raised`: Back carries Escape and the keyboard focus,
+            // and an invisible button carries Command-[ (a button takes only one shortcut).
             HStack {
                 Button {
                     drawer.back()
                 } label: {
-                    Label("Back", systemImage: "chevron.left")
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 16, weight: .semibold))
+                            .frame(width: 20)
+                        Text("Back").font(LuneFont.action)
+                    }
+                    .foregroundStyle(LuneColor.ink)
+                    .padding(.leading, 10)
+                    .padding(.trailing, 14)
+                    .frame(height: 44)
+                    .background(LuneColor.fill, in: Capsule())
+                    .contentShape(Capsule())
                 }
-                .buttonStyle(LunePlainButtonStyle())
+                .buttonStyle(DrawerBackStyle())
                 // Escape belongs to a player overlay while one is showing.
                 .keyboardShortcut(isCovered ? nil : .cancelAction)
                 .focused($backFocused)
@@ -129,11 +147,17 @@ private struct DetailDrawerPanel: View {
                 .environment(\.showsFocusSpecimen, SnapshotState.current == .focus)
                 #endif
                 .accessibilityLabel(drawer.canGoBack ? "Back" : "Back to the collection")
+                .background {
+                    Button("Back") { drawer.back() }
+                        .keyboardShortcut("[", modifiers: .command)
+                        .frame(width: 0, height: 0)
+                        .opacity(0)
+                        .accessibilityHidden(true)
+                }
                 Spacer()
             }
-            .padding(.horizontal, LuneMetric.pagePadding)
-            .padding(.top, 18)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 12)
+            .frame(height: 56)
 
             Group {
                 switch drawer.top {
@@ -148,10 +172,8 @@ private struct DetailDrawerPanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .environment(\.isInDrawer, true)
-        .background(LuneColor.ground)
-        .overlay(alignment: .leading) {
-            Rectangle().fill(LuneColor.rule).frame(width: 1)
-        }
+        .background(LuneColor.raised, in: Self.shape)
+        .clipShape(Self.shape)
         .disabled(isCovered)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -164,6 +186,14 @@ private struct DetailDrawerPanel: View {
 
     private func focusBack() {
         DispatchQueue.main.async { backFocused = true }
+    }
+}
+
+private struct DrawerBackStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .luneButtonFocus(radius: 22)
     }
 }
 

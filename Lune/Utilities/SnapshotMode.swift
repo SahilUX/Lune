@@ -483,7 +483,8 @@ final class SnapshotDriver {
         }
         writeMenus(to: output.appendingPathComponent("menus.txt"))
         try? FileManager.default.removeItem(at: SnapshotMode.scratchDirectory)
-        NSApp.terminate(nil)
+        // A sheet left open (the licences sheet is last) makes terminate wait forever.
+        exit(0)
     }
 
     /// The menu bar can't be captured as an image (it isn't part of any window this process

@@ -41,16 +41,15 @@ struct ArtistListView: View {
                 } label: {
                     LuneMenuLabel(title: "Sort: \(sortOrder.rawValue)")
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
+                .luneMenuControl()
                 ViewModeToggle(useGrid: $useGridView)
             }
         } content: {
             if artists.isEmpty && library.isLoading {
                 SkeletonRows(count: 8)
             } else if artists.isEmpty {
-                LibraryEmptyLine(text: searchText.isEmpty ? "No artists on this server yet." : "No artists match that search.")
+                LibraryEmptyLine(text: searchText.isEmpty ? "No artists on this server yet." : "No artists match that search.",
+                                 systemImage: "music.mic", title: "No artists")
             } else if useGridView {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
                     ForEach(artists) { artist in
@@ -60,8 +59,8 @@ struct ArtistListView: View {
                                     .aspectRatio(1, contentMode: .fit)
                                     .clipShape(Circle())
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(artist.name).font(LuneFont.bodyStrong).lineLimit(2)
-                                    Text(albumCount(artist)).font(LuneFont.meta).foregroundStyle(LuneColor.inkMuted)
+                                    Text(artist.name).font(LuneFont.bodyStrong).foregroundStyle(LuneColor.ink).lineLimit(2)
+                                    Text(albumCount(artist)).font(LuneFont.detail).foregroundStyle(LuneColor.inkMuted)
                                 }
                             }
                             .contentShape(Rectangle())
@@ -72,24 +71,15 @@ struct ArtistListView: View {
                     }
                 }
             } else {
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 4) {
                     ForEach(artists) { artist in
                         Button { drawer.open(.artist(artist)) } label: {
-                            HStack(spacing: 14) {
+                            LuneRowContent(name: artist.name, detail: albumCount(artist)) {
                                 AsyncArtwork(coverArtId: artist.coverArtId, size: 120, cornerRadius: 999)
-                                    .frame(width: 44, height: 44)
+                                    .frame(width: 40, height: 40)
                                     .clipShape(Circle())
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(artist.name).font(LuneFont.bodyStrong).lineLimit(1)
-                                    Text(albumCount(artist)).font(LuneFont.meta).foregroundStyle(LuneColor.inkMuted)
-                                }
-                                Spacer(minLength: 12)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(LuneColor.inkMuted)
+                                    .accessibilityHidden(true)
                             }
-                            .padding(.vertical, 8)
-                            .contentShape(Rectangle())
                         }
                         .buttonStyle(RowButtonStyle())
                         .drawerOpener(.artist(artist))
@@ -125,9 +115,12 @@ struct ArtistDetailView: View {
                                    subtitle: displayArtist.albumCount == 1 ? "1 album" : "\(displayArtist.albumCount) albums")
                 }
 
-                HStack {
-                    AlbumSortMenu(sortOrder: $sortOrder)
-                    Spacer()
+                VStack(alignment: .leading, spacing: 16) {
+                    LuneSectionHeading("Albums")
+                    HStack {
+                        AlbumSortMenu(sortOrder: $sortOrder)
+                        Spacer()
+                    }
                 }
 
                 LazyVGrid(columns: AlbumTile.columns, alignment: .leading, spacing: 28) {

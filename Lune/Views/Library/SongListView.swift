@@ -57,14 +57,27 @@ struct SongListView: View {
             if songs.isEmpty && library.isLoading {
                 SkeletonRows(count: 10)
             } else if songs.isEmpty {
-                LibraryEmptyLine(text: searchText.isEmpty ? "No songs on this server yet." : "No songs match that search.")
+                LibraryEmptyLine(text: searchText.isEmpty ? "No songs on this server yet." : "No songs match that search.",
+                                 systemImage: "music.note", title: "No songs")
             } else {
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 4) {
                     ForEach(songs) { song in
                         SongRow(song: song, showAlbum: true, collection: songs)
                     }
                 }
             }
+        } barAction: {
+            Button {
+                var shuffled = library.songs
+                shuffled.shuffle()
+                player.play(songs: shuffled, startingAt: 0)
+            } label: {
+                Image(systemName: "shuffle")
+            }
+            .buttonStyle(LuneCircleButtonStyle())
+            .disabled(library.songs.isEmpty)
+            .accessibilityLabel("Shuffle all")
+            .help("Shuffle all songs")
         }
         .task(id: inputs) {
             // Let typing settle before re-filtering a large library.
@@ -93,6 +106,10 @@ struct SongRow: View {
     @Environment(DrawerModel.self) private var drawer
     @Environment(\.isInDrawer) private var isInDrawer
     @State private var isHovered = false
+    /// The favorite state after a toggle here, until the list reloads with the server's value.
+    @State private var starredOverride: Bool?
+
+    private var isStarred: Bool { starredOverride ?? song.isStarred }
 
     var isPlaying: Bool { player.currentSongID == song.id }
 
@@ -101,55 +118,20 @@ struct SongRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Group {
-                if isPlaying {
-                    Image(systemName: "waveform")
-                        .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
-                        .foregroundStyle(LuneColor.ink)
-                        .accessibilityLabel("Now playing")
-                } else {
-                    Text((number ?? song.trackNumber).map(String.init) ?? "·")
-                        .foregroundStyle(LuneColor.inkMuted)
-                        .monospacedDigit()
-                }
-            }
-            .font(LuneFont.meta)
-            .frame(width: 22, alignment: .trailing)
-
-            AsyncArtwork(coverArtId: song.coverArtId, size: 120)
-                .frame(width: 40, height: 40)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(song.title)
-                    .font(isPlaying ? LuneFont.bodyStrong : LuneFont.body)
-                    .foregroundStyle(LuneColor.ink)
-                    .lineLimit(1)
-                Text(detail)
-                    .font(LuneFont.meta)
+        LuneRowContent(name: song.title, detail: detail, value: song.formattedDuration, accessory: .none) {
+            leading
+        } trailing: {
+            // Rule 1e.2: no inline actions. A favorite shows as a small mark; toggling lives in the menu.
+            if isStarred {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(LuneColor.inkMuted)
-                    .lineLimit(1)
+                    .accessibilityHidden(true)
             }
-
-            Spacer(minLength: 12)
-
-            Text(song.formattedDuration)
-                .font(LuneFont.meta)
-                .foregroundStyle(LuneColor.inkMuted)
-                .monospacedDigit()
-                .frame(width: 44, alignment: .trailing)
-
-            // A list row carries no inline actions (brand rule 1e.2): the heart shows as a mark when the
-            // song is a favorite and becomes a toggle on hover. The rest live in the context menu.
-            HeartButton(song: song)
-                .frame(width: 28, height: 28)
-                .opacity(song.isStarred || isHovered ? 1 : 0)
         }
-        .padding(.vertical, 6)
         .padding(.horizontal, 8)
         .background(
-            RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous)
+            RoundedRectangle(cornerRadius: LuneMetric.radiusPanel, style: .continuous)
                 .fill(isHovered ? LuneColor.fill : .clear)
         )
         .padding(.horizontal, -8)
@@ -158,15 +140,59 @@ struct SongRow: View {
         .onTapGesture { playFromHere() }
         .contextMenu { commands }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(isStarred ? "\(song.title), \(detail), favorite" : "\(song.title), \(detail)")
         .accessibilityAddTraits(isPlaying ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(named: "Play") { playFromHere() }
         .accessibilityAction(named: "Add to Queue") { player.enqueue(songs: [song]) }
+        .accessibilityAction(named: isStarred ? "Remove from Favorites" : "Add to Favorites") { toggleFavorite() }
+    }
+
+    @ViewBuilder
+    private var leading: some View {
+        if isPlaying {
+            Image(systemName: "waveform")
+                .font(.system(size: 17, weight: .semibold))
+                .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
+                .foregroundStyle(LuneColor.ink)
+                .frame(width: 40, height: 40)
+                .accessibilityLabel("Now playing")
+        } else if showAlbum {
+            AsyncArtwork(coverArtId: song.coverArtId, size: 120, cornerRadius: 12)
+                .frame(width: 40, height: 40)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            Text((number ?? song.trackNumber).map(String.init) ?? "·")
+                .font(LuneFont.detail)
+                .foregroundStyle(LuneColor.inkMuted)
+                .monospacedDigit()
+                .frame(width: 40, height: 40)
+        }
+    }
+
+    private func toggleFavorite() {
+        let id = song.id
+        let wasStarred = isStarred
+        starredOverride = !wasStarred
+        Task {
+            do {
+                if wasStarred {
+                    try await SubsonicClient.shared.unstar(id: id)
+                } else {
+                    try await SubsonicClient.shared.star(id: id)
+                }
+                await library.refreshStarred()
+            } catch {
+                starredOverride = wasStarred
+            }
+        }
     }
 
     @ViewBuilder
     private var commands: some View {
         Button("Play Now") { playFromHere() }
         Button("Add to Queue") { player.enqueue(songs: [song]) }
+        Button(isStarred ? "Remove from Favorites" : "Add to Favorites") { toggleFavorite() }
         if album != nil || artist != nil {
             Divider()
             if let album {

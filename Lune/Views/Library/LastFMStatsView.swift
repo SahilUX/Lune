@@ -7,9 +7,9 @@ enum LastFMStatsKind: Int, CaseIterable, Hashable {
     var label: String {
         switch self {
         case .recent: return "Recent"
-        case .tracks: return "Tracks"
-        case .artists: return "Artists"
-        case .albums: return "Albums"
+        case .tracks: return "Top tracks"
+        case .artists: return "Top artists"
+        case .albums: return "Top albums"
         }
     }
 
@@ -49,7 +49,7 @@ struct LastFMStatsView: View {
                     HStack(spacing: 16) {
                         LuneSegmented(options: LastFMStatsKind.allCases.map { ($0.label, $0) }, selection: $kind)
                             .fixedSize()
-                        Spacer()
+                        Spacer(minLength: 0)
                         if kind != .recent {
                             Menu {
                                 Picker("Period", selection: $period) {
@@ -59,8 +59,7 @@ struct LastFMStatsView: View {
                             } label: {
                                 LuneMenuLabel(title: "Period: \(period.label)", systemImage: "calendar")
                             }
-                            .menuStyle(.borderlessButton)
-                            .fixedSize()
+                            .luneMenuControl()
                         }
                     }
                 } content: {
@@ -120,7 +119,7 @@ private struct LastFMStatsList: View {
             } else if entries.isEmpty {
                 LuneMessageView(title: kind.emptyTitle, message: kind.emptyMessage, systemImage: "chart.bar")
             } else {
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 4) {
                     ForEach(entries) { entry in
                         LastFMEntryRow(entry: entry, showsRank: kind != .recent)
                     }
@@ -242,50 +241,26 @@ private struct LastFMEntryRow: View {
         Button {
             if let route { drawer.open(route) }
         } label: {
-            HStack(spacing: 14) {
+            LuneRowContent(name: entry.title, detail: entry.detail,
+                           value: entry.isNowPlaying ? nil : entry.meta,
+                           accessory: route == nil ? .none : .chevron) {
                 if showsRank {
                     Text("\(entry.id + 1)")
-                        .font(LuneFont.title)
+                        .font(LuneFont.detail)
                         .monospacedDigit()
                         .foregroundStyle(LuneColor.inkMuted)
-                        .frame(width: 30, alignment: .trailing)
+                        .frame(width: 40, height: 40)
+                } else {
+                    RemoteArtwork(url: entry.imageURL,
+                                  cornerRadius: 12,
+                                  placeholderSymbol: "music.note")
+                        .frame(width: 40, height: 40)
                 }
-                RemoteArtwork(url: entry.imageURL,
-                              cornerRadius: entry.isArtist ? 22 : LuneMetric.radiusSmall,
-                              placeholderSymbol: entry.isArtist ? "music.mic" : "music.note")
-                    .frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.title)
-                        .font(LuneFont.bodyStrong)
-                        .lineLimit(1)
-                    if let detail = entry.detail {
-                        Text(detail)
-                            .font(LuneFont.meta)
-                            .foregroundStyle(LuneColor.inkMuted)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 12)
-                if let meta = entry.meta {
-                    HStack(spacing: 6) {
-                        if entry.isNowPlaying {
-                            Image(systemName: "waveform").accessibilityHidden(true)
-                        }
-                        Text(meta)
-                    }
-                    .font(entry.isNowPlaying ? LuneFont.metaStrong : LuneFont.meta)
-                    .foregroundStyle(entry.isNowPlaying ? LuneColor.ink : LuneColor.inkMuted)
-                    .monospacedDigit()
-                }
-                if route != nil {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(LuneColor.inkMuted)
-                        .accessibilityHidden(true)
+            } trailing: {
+                if entry.isNowPlaying {
+                    LuneStatusChip(text: "Now", kind: .accent)
                 }
             }
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
         }
         .buttonStyle(RowButtonStyle())
         .drawerOpener(route)
@@ -370,6 +345,6 @@ struct LastFMLoadErrorView: View {
 
     var body: some View {
         LuneMessageView(title: title, message: detail, systemImage: "exclamationmark.triangle",
-                        actionTitle: "Try again", action: retry)
+                        actionTitle: "Try again", actionIsPrimary: true, action: retry)
     }
 }

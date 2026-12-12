@@ -48,7 +48,8 @@ struct AlbumGridView: View {
             } else if albums.isEmpty {
                 LibraryEmptyLine(text: searchText.isEmpty && genreFilter == nil
                                  ? "No albums on this server yet."
-                                 : "No albums match. Try another search or genre.")
+                                 : "No albums match. Try another search or genre.",
+                                 systemImage: "square.stack", title: "No albums")
             } else if useGridView {
                 LazyVGrid(columns: AlbumTile.columns, alignment: .leading, spacing: 28) {
                     ForEach(albums) { album in
@@ -56,7 +57,7 @@ struct AlbumGridView: View {
                     }
                 }
             } else {
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 4) {
                     ForEach(albums) { album in
                         AlbumListRow(album: album) { drawer.open(.album(album)) }
                     }
@@ -79,9 +80,7 @@ struct AlbumGridView: View {
         } label: {
             LuneMenuLabel(title: genreFilter ?? "All genres")
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .luneMenuControl()
         .accessibilityLabel("Genre filter: \(genreFilter ?? "All genres")")
     }
 }
@@ -130,37 +129,54 @@ extension LibraryPage where BarAction == EmptyView {
 
 struct LibraryEmptyLine: View {
     let text: String
+    var systemImage: String? = nil
+    var title: String = "Nothing here"
 
     var body: some View {
-        Text(text)
-            .font(LuneFont.body)
-            .foregroundStyle(LuneColor.inkMuted)
-            .padding(.vertical, 24)
+        LuneMessageView(title: title, message: text, systemImage: systemImage)
     }
 }
 
-/// Grid or list, as two icons; the selected one is filled.
+extension View {
+    /// A `Menu` that shows its `LuneMenuLabel` fill (a borderless menu style would flatten it).
+    func luneMenuControl() -> some View {
+        menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+    }
+}
+
+/// Grid or list, as the 1f.10 segmented control with two icon segments.
 struct ViewModeToggle: View {
     @Binding var useGrid: Bool
 
     var body: some View {
-        HStack(spacing: 2) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { useGrid = true } } label: {
-                Image(systemName: "square.grid.2x2")
-            }
-            .buttonStyle(LuneIconButtonStyle(size: 30, isActive: useGrid))
-            .accessibilityLabel("Grid")
-            .accessibilityAddTraits(useGrid ? .isSelected : [])
-
-            Button { withAnimation(.easeOut(duration: 0.2)) { useGrid = false } } label: {
-                Image(systemName: "list.bullet")
-            }
-            .buttonStyle(LuneIconButtonStyle(size: 30, isActive: !useGrid))
-            .accessibilityLabel("List")
-            .accessibilityAddTraits(useGrid ? [] : .isSelected)
+        HStack(spacing: 0) {
+            segment(systemImage: "square.grid.2x2", label: "Grid", isSelected: useGrid, grid: true)
+            segment(systemImage: "list.bullet", label: "List", isSelected: !useGrid, grid: false)
         }
-        .padding(2)
-        .background(LuneColor.fill, in: RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous))
+        .padding(4)
+        .background(LuneColor.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func segment(systemImage: String, label: String, isSelected: Bool, grid: Bool) -> some View {
+        Button { withAnimation(.easeOut(duration: 0.2)) { useGrid = grid } } label: {
+            Image(systemName: systemImage)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(isSelected ? LuneColor.onPrimary : LuneColor.ink)
+                .frame(width: 48, height: 44)
+                .background {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous)
+                            .fill(LuneColor.primaryFill)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(LuneBareButtonStyle(radius: LuneMetric.radiusControl))
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -230,7 +246,7 @@ struct AlbumTile: View {
                     .foregroundStyle(LuneColor.ink)
                     .lineLimit(2)
                 Text(detail)
-                    .font(LuneFont.meta)
+                    .font(LuneFont.detail)
                     .foregroundStyle(LuneColor.inkMuted)
                     .lineLimit(1)
             }
@@ -250,23 +266,15 @@ struct AlbumListRow: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 14) {
-                AsyncArtwork(coverArtId: album.coverArtId, size: 120)
-                    .frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(album.name).font(LuneFont.bodyStrong).lineLimit(1)
-                    Text([album.artist, album.year.map(String.init), album.genre].compactMap { $0 }.joined(separator: " · "))
-                        .font(LuneFont.meta)
-                        .foregroundStyle(LuneColor.inkMuted)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 12)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(LuneColor.inkMuted)
+            LuneRowContent(
+                name: album.name,
+                detail: [album.artist, album.year.map(String.init), album.genre].compactMap { $0 }.joined(separator: " · ")
+            ) {
+                AsyncArtwork(coverArtId: album.coverArtId, size: 120, cornerRadius: 12)
+                    .frame(width: 40, height: 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
             }
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
         }
         .buttonStyle(RowButtonStyle())
         .drawerOpener(.album(album))

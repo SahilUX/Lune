@@ -60,7 +60,6 @@ struct RecordView: View {
         ZStack {
             Circle()
                 .fill(Color(white: 0.07))
-                .shadow(color: .black.opacity(0.6), radius: 20)
             // Groove rings
             ForEach(0..<12, id: \.self) { i in
                 let padding = size * 0.08 + CGFloat(i) * size * 0.028

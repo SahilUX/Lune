@@ -106,7 +106,7 @@ struct SettingsView: View {
 
 // MARK: - Page scaffold
 
-/// A settings page's scroll view: 20 at the sides, at most 560 wide, the large title first.
+/// A settings page's scroll view: a centred column at most 560 wide, the large title first.
 private struct SettingsScroll<Content: View>: View {
     @Binding var titleHidden: Bool
     @ViewBuilder var content: Content
@@ -120,7 +120,8 @@ private struct SettingsScroll<Content: View>: View {
             .padding(.horizontal, LuneMetric.pagePadding)
             .padding(.top, 8)
             .padding(.bottom, 32)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // Centred, so the form lines up with the centred dock under it (1f.5).
+            .frame(maxWidth: .infinity)
         }
         .lunePageScrollSpace()
     }

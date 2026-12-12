@@ -37,9 +37,7 @@ struct GenreListView: View {
                 } label: {
                     LuneMenuLabel(title: "Sort: \(sortByCount ? "Song Count" : "Name")")
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
+                .luneMenuControl()
                 Spacer()
                 ViewModeToggle(useGrid: $useGridView)
             }
@@ -47,7 +45,8 @@ struct GenreListView: View {
             if genres.isEmpty && library.isLoading {
                 SkeletonTileGrid()
             } else if genres.isEmpty {
-                LibraryEmptyLine(text: "No genres yet. Genres come from your albums' tags.")
+                LibraryEmptyLine(text: "No genres yet. Genres come from your albums' tags.",
+                                 systemImage: "guitars", title: "No genres")
             } else if useGridView {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
                     ForEach(genres, id: \.name) { genre in
@@ -56,8 +55,8 @@ struct GenreListView: View {
                                 GenreArtwork(albums: genre.albums)
                                     .aspectRatio(1, contentMode: .fit)
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(genre.name).font(LuneFont.bodyStrong).lineLimit(2)
-                                    Text(summary(genre)).font(LuneFont.meta).foregroundStyle(LuneColor.inkMuted)
+                                    Text(genre.name).font(LuneFont.bodyStrong).foregroundStyle(LuneColor.ink).lineLimit(2)
+                                    Text(summary(genre)).font(LuneFont.detail).foregroundStyle(LuneColor.inkMuted)
                                 }
                             }
                             .contentShape(Rectangle())
@@ -68,23 +67,15 @@ struct GenreListView: View {
                     }
                 }
             } else {
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 4) {
                     ForEach(genres, id: \.name) { genre in
                         Button { drawer.open(.genre(genre.name)) } label: {
-                            HStack(spacing: 14) {
+                            LuneRowContent(name: genre.name, detail: summary(genre)) {
                                 GenreArtwork(albums: genre.albums)
-                                    .frame(width: 44, height: 44)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(genre.name).font(LuneFont.bodyStrong)
-                                    Text(summary(genre)).font(LuneFont.meta).foregroundStyle(LuneColor.inkMuted)
-                                }
-                                Spacer(minLength: 12)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(LuneColor.inkMuted)
+                                    .frame(width: 40, height: 40)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .accessibilityHidden(true)
                             }
-                            .padding(.vertical, 8)
-                            .contentShape(Rectangle())
                         }
                         .buttonStyle(RowButtonStyle())
                         .drawerOpener(.genre(genre.name))
@@ -121,9 +112,12 @@ struct GenreDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: LuneMetric.groupSpacing) {
                 LunePageHeader(title: genre, subtitle: albums.count == 1 ? "1 album" : "\(albums.count) albums")
-                HStack {
-                    AlbumSortMenu(sortOrder: $sortOrder)
-                    Spacer()
+                VStack(alignment: .leading, spacing: 16) {
+                    LuneSectionHeading("Albums")
+                    HStack {
+                        AlbumSortMenu(sortOrder: $sortOrder)
+                        Spacer()
+                    }
                 }
                 LazyVGrid(columns: AlbumTile.columns, alignment: .leading, spacing: 28) {
                     ForEach(AlbumSortOrder.sorted(albums, by: sortOrder)) { album in
@@ -183,9 +177,10 @@ struct FavoritesView: View {
                     }
                 } content: {
                     if songs.isEmpty {
-                        LibraryEmptyLine(text: "No favorites match that search.")
+                        LibraryEmptyLine(text: "No favorites match that search.",
+                                 systemImage: "heart", title: "No favorites")
                     } else {
-                        LazyVStack(spacing: 0) {
+                        LazyVStack(spacing: 4) {
                             ForEach(songs) { song in
                                 SongRow(song: song, showAlbum: true)
                             }
@@ -242,9 +237,7 @@ struct AlbumSortMenu: View {
         } label: {
             LuneMenuLabel(title: "Sort: \(sortOrder.rawValue)")
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .luneMenuControl()
         .accessibilityLabel("Sort by \(sortOrder.rawValue)")
     }
 }
@@ -261,9 +254,7 @@ struct SongSortMenu: View {
         } label: {
             LuneMenuLabel(title: "Sort: \(sortOrder.rawValue)")
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .luneMenuControl()
         .accessibilityLabel("Sort by \(sortOrder.rawValue)")
     }
 }

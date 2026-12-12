@@ -180,7 +180,7 @@ private struct LicencesSheet: View {
                 }
                 .padding(24)
             }
-            LuneFooter {
+            LuneFooter(background: LuneColor.raised) {
                 Button("Done") { dismiss() }
                     .buttonStyle(LunePrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)

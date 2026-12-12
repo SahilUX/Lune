@@ -222,6 +222,8 @@ struct LunePrimaryButtonStyle: ButtonStyle {
             .font(LuneFont.buttonLabel)
             .lineLimit(1)
             .labelStyle(LuneButtonLabelStyle())
+            // One line, never squeezed (1f.5): a button beside others keeps its words.
+            .fixedSize(horizontal: !fullWidth, vertical: false)
             .foregroundStyle(LuneColor.onPrimary)
             .padding(.horizontal, 24)
             .frame(maxWidth: fullWidth ? LuneMetric.buttonMaxWidth : nil, minHeight: 52)
@@ -277,6 +279,7 @@ struct LunePlainButtonStyle: ButtonStyle {
             .font(LuneFont.action)
             .lineLimit(1)
             .labelStyle(TextActionLabelStyle())
+            .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(muted ? LuneColor.inkMuted : LuneColor.ink)
             .frame(minHeight: 44)
             .opacity(configuration.isPressed ? 0.6 : (isEnabled ? 1 : 0.4))
@@ -294,7 +297,8 @@ private struct TextActionLabelStyle: LabelStyle {
     }
 }
 
-/// An icon control on a page (transport, view mode): no box at rest, a `surface` fill on hover.
+/// An icon control on a page (transport, view mode): no box at rest, a hover fill that reads on
+/// both `ground` and `surface`.
 /// `isActive` is the selected one of a pair and takes the `primary` fill, like a segment.
 struct LuneIconButtonStyle: ButtonStyle {
     var size: CGFloat = 32
@@ -308,7 +312,7 @@ struct LuneIconButtonStyle: ButtonStyle {
             .frame(width: size, height: size)
             .background {
                 RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous)
-                    .fill(isActive ? LuneColor.primaryFill : (isHovered || configuration.isPressed ? LuneColor.fill : .clear))
+                    .fill(isActive ? LuneColor.primaryFill : (isHovered || configuration.isPressed ? LuneColor.fillStrong : .clear))
             }
             .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
             .contentShape(Rectangle())
@@ -647,6 +651,8 @@ struct LuneErrorBox: View {
 /// bottom, the content centred and at most 560 wide. An optional Detail line sits above.
 struct LuneFooter<Content: View>: View {
     var detail: String? = nil
+    /// `raised` inside a sheet, so the dock doesn't show as a band of another colour.
+    var background: Color = LuneColor.ground
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -664,7 +670,7 @@ struct LuneFooter<Content: View>: View {
         .padding(.top, 12)
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
-        .background(LuneColor.ground)
+        .background(background)
     }
 }
 

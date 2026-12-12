@@ -14,7 +14,7 @@ struct QueueView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if player.queue.isEmpty {
-                LunePageHeader(title: "Queue", size: LuneFont.heading)
+                LunePageHeader(title: "Queue", size: LuneFont.sheetTitle)
                     .padding(.horizontal, 24)
                     .padding(.top, 22)
                 LuneMessageView(
@@ -24,7 +24,7 @@ struct QueueView: View {
                 .padding(.horizontal, 24)
                 Spacer(minLength: 0)
             } else {
-                LunePageHeader(title: "Queue", subtitle: subtitle, size: LuneFont.heading)
+                LunePageHeader(title: "Queue", subtitle: subtitle, size: LuneFont.sheetTitle)
                     .padding(.horizontal, 24)
                     .padding(.top, 22)
                     .padding(.bottom, 8)
@@ -33,8 +33,12 @@ struct QueueView: View {
                     ForEach(Array(player.queue.enumerated()), id: \.offset) { index, song in
                         QueueRow(song: song, index: index, isCurrent: index == player.currentIndex,
                                  isPlaying: player.isPlaying)
-                            .listRowBackground(Color.clear)
+                            .listRowBackground(
+                                RoundedRectangle(cornerRadius: LuneMetric.radiusPanel, style: .continuous)
+                                    .fill(index == player.currentIndex ? LuneColor.fill : Color.clear)
+                                    .padding(.horizontal, 8))
                             .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24))
                             .contentShape(Rectangle())
                             .contextMenu {
                                 Button("Play Now") { player.play(songs: player.queue, startingAt: index) }
@@ -49,19 +53,20 @@ struct QueueView: View {
                     .onMove { player.move(fromOffsets: $0, toOffset: $1) }
                     .onDelete { player.remove(at: $0) }
 
-                    // Destructive, alone at the bottom of the list, and confirmed.
-                    HStack {
-                        LuneDestructiveButton(title: "Clear queue",
-                                              confirmTitle: "Clear the queue?",
-                                              message: "This removes every song from the queue and stops playback.") {
-                            player.clearQueue()
-                        }
-                        Spacer()
+                    // Destructive, alone at the end of the content, and confirmed. It only
+                    // removes songs from the queue; nothing is deleted from the library.
+                    LuneDestructiveButton(title: "Clear the queue",
+                                          systemImage: "minus.circle",
+                                          confirmTitle: "Clear the queue?",
+                                          message: "This removes every song from the queue and stops playback.") {
+                        player.clearQueue()
                     }
-                    .padding(.top, 18)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 32)
                     .padding(.bottom, 8)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24))
                     .moveDisabled(true)
                     .deleteDisabled(true)
                 }
@@ -69,14 +74,18 @@ struct QueueView: View {
                 .scrollContentBackground(.hidden)
             }
 
-            LuneFooter {
-                Button("Done") { dismiss() }
-                    .buttonStyle(LunePrimaryButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-            }
+            // The 1f.5 dock, on the sheet's `raised` rather than `ground`.
+            Button("Done") { dismiss() }
+                .buttonStyle(LunePrimaryButtonStyle())
+                .keyboardShortcut(.defaultAction)
+                .frame(maxWidth: LuneMetric.buttonMaxWidth)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 12)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
         }
         .frame(width: 440, height: 600)
-        .background(LuneColor.ground)
+        .background(LuneColor.raised)
     }
 }
 
@@ -87,49 +96,28 @@ private struct QueueRow: View {
     let isPlaying: Bool
 
     var body: some View {
-        HStack(spacing: 12) {
-            Group {
-                if isCurrent {
-                    Image(systemName: "waveform")
-                        .symbolEffect(.variableColor.iterative, isActive: isPlaying)
-                        .foregroundStyle(LuneColor.ink)
-                        .accessibilityLabel("Now playing")
-                } else {
-                    Text("\(index + 1)")
-                        .foregroundStyle(LuneColor.inkMuted)
-                        .monospacedDigit()
-                }
+        HStack(spacing: 14) {
+            LuneRowContent(name: song.title, detail: song.artist, value: song.formattedDuration, accessory: .none) {
+            if isCurrent {
+                Image(systemName: "waveform")
+                    .symbolEffect(.variableColor.iterative, isActive: isPlaying)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(LuneColor.ink)
+                    .frame(width: 40, height: 40)
+                    .background(LuneColor.ground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityLabel("Now playing")
+            } else {
+                AsyncArtwork(coverArtId: song.coverArtId, size: 100, cornerRadius: 12)
+                    .frame(width: 40, height: 40)
+                    .accessibilityHidden(true)
             }
-            .font(LuneFont.meta)
-            .frame(width: 22, alignment: .trailing)
-
-            AsyncArtwork(coverArtId: song.coverArtId, size: 100)
-                .frame(width: 38, height: 38)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(song.title)
-                    .font(isCurrent ? LuneFont.bodyStrong : LuneFont.body)
-                    .lineLimit(1)
-                Text(song.artist)
-                    .font(LuneFont.meta)
-                    .foregroundStyle(LuneColor.inkMuted)
-                    .lineLimit(1)
             }
-
-            Spacer()
-
-            Text(song.formattedDuration)
-                .font(LuneFont.meta)
-                .foregroundStyle(LuneColor.inkMuted)
-                .monospacedDigit()
-
             Image(systemName: "line.3.horizontal")
+                .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(LuneColor.inkMuted)
-                .frame(width: 20)
+                .frame(width: 24)
                 .accessibilityLabel("Drag to reorder")
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
