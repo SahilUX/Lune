@@ -131,6 +131,8 @@ struct NowPlayingBar: View {
 /// accent here (the accent is for loading progress). Drag, click, arrow keys and the
 /// accessibility adjust actions all work.
 struct LuneMediaSlider: View {
+    /// What VoiceOver reads as the value; a percentage when nil.
+    var valueDescription: String? = nil
     @Binding var value: Double
     var range: ClosedRange<Double> = 0...1
     var onEditingChanged: (Bool) -> Void = { _ in }
@@ -191,7 +193,7 @@ struct LuneMediaSlider: View {
             }
         }
         .accessibilityElement()
-        .accessibilityValue(Text(Int((fraction * 100).rounded()), format: .percent.scale(1)))
+        .accessibilityValue(valueDescription.map { Text($0) } ?? Text(Int((fraction * 100).rounded()), format: .percent.scale(1)))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: nudge(1)
@@ -231,6 +233,7 @@ struct SeekBar: View {
                 // starts (or re-creating one every TimelineView frame) makes the slider
                 // lose the drag, so the thumb snaps back to the playback position.
                 LuneMediaSlider(
+                    valueDescription: "\(format(position)) of \(format(player.duration))",
                     value: Binding(
                         get: { isDragging ? dragValue : position },
                         set: { newValue in
@@ -246,7 +249,6 @@ struct SeekBar: View {
                     if !editing { player.seek(to: dragValue) }
                 }
                 .accessibilityLabel("Position")
-                .accessibilityValue("\(format(position)) of \(format(player.duration))")
 
                 Text(format(player.duration))
                     .font(LuneFont.detail).foregroundStyle(LuneColor.inkMuted)

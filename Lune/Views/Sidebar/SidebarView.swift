@@ -10,12 +10,31 @@ enum SidebarItem: Hashable {
 /// split-view sidebar. The app tile and name at the top (below the window buttons), the
 /// destinations as 44 tall rows, the playlists under their heading, and Settings and About at
 /// the bottom. The selected row is the accent with `on-accent` content. Command-1 to Command-7
-/// go to the destinations; the arrow keys move between rows.
+/// go to the destinations. The column is one stop in the Tab loop, like a Mac sidebar list: while
+/// it has focus the up and down arrows move the selection through every row, playlists
+/// included, and the selected row shows the focus ring.
 struct SidebarView: View {
     static let width: CGFloat = 260
 
     @Binding var selection: SidebarItem?
     @Environment(LibraryStore.self) private var library
+    @FocusState private var isFocused: Bool
+
+    /// Every row in order, for the arrow keys.
+    private var orderedItems: [SidebarItem] {
+        Self.destinations.map(\.item) + library.playlists.map { .playlist($0.id) } + [.settings, .about]
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        let items = orderedItems
+        guard !items.isEmpty else { return }
+        let current = selection.flatMap { items.firstIndex(of: $0) }
+        switch direction {
+        case .up: selection = items[max(0, (current ?? 1) - 1)]
+        case .down: selection = items[min(items.count - 1, (current ?? -1) + 1)]
+        default: break
+        }
+    }
 
     private static let destinations: [(title: String, icon: String, item: SidebarItem, key: KeyEquivalent)] = [
         ("Search", "magnifyingglass", .search, "1"),
@@ -38,7 +57,7 @@ struct SidebarView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Self.destinations, id: \.title) { destination in
                         SidebarRow(title: destination.title, systemImage: destination.icon,
-                                   isSelected: selection == destination.item) {
+                                   isSelected: selection == destination.item, showsFocus: isFocused) {
                             selection = destination.item
                         }
                         .keyboardShortcut(destination.key, modifiers: .command)
@@ -51,7 +70,7 @@ struct SidebarView: View {
                             .padding(.bottom, 6)
                         ForEach(library.playlists) { playlist in
                             SidebarRow(title: playlist.name, systemImage: "music.note.list",
-                                       isSelected: selection == .playlist(playlist.id)) {
+                                       isSelected: selection == .playlist(playlist.id), showsFocus: isFocused) {
                                 selection = .playlist(playlist.id)
                             }
                         }
@@ -63,10 +82,10 @@ struct SidebarView: View {
             .scrollIndicators(.never)
 
             VStack(alignment: .leading, spacing: 2) {
-                SidebarRow(title: "Settings", systemImage: "gearshape", isSelected: selection == .settings) {
+                SidebarRow(title: "Settings", systemImage: "gearshape", isSelected: selection == .settings, showsFocus: isFocused) {
                     selection = .settings
                 }
-                SidebarRow(title: "About Lune", systemImage: "info.circle", isSelected: selection == .about) {
+                SidebarRow(title: "About Lune", systemImage: "info.circle", isSelected: selection == .about, showsFocus: isFocused) {
                     selection = .about
                 }
             }
@@ -77,6 +96,10 @@ struct SidebarView: View {
         .frame(maxHeight: .infinity)
         .background(LuneColor.surface)
         .background(WindowDragArea())
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onMoveCommand(perform: move)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sidebar")
     }
@@ -101,6 +124,8 @@ private struct SidebarRow: View {
     let title: String
     let systemImage: String
     let isSelected: Bool
+    /// The sidebar has keyboard focus: the selected row carries the ring.
+    var showsFocus = false
     let action: () -> Void
 
     var body: some View {
@@ -122,6 +147,7 @@ private struct SidebarRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(SidebarRowStyle(isSelected: isSelected))
+        .overlay { LuneFocusRing(radius: LuneMetric.radiusControl, isFocused: showsFocus && isSelected) }
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 }

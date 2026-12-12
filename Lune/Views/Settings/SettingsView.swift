@@ -46,7 +46,6 @@ struct SettingsView: View {
                     CertificatePage(host: host, titleHidden: $titleHidden) { path.removeLast() }
                 }
             }
-            .id(path.last)
         }
         .background(LuneColor.ground)
         .onChange(of: path) { _, _ in titleHidden = false }

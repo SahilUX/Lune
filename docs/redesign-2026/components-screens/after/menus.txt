@@ -10,12 +10,6 @@ Lune
   Show All
   —
   Quit Lune    [Cmd-Q]
-File
-  New Window    [Cmd-N]
-  —
-  —
-  Close    [Cmd-W]
-  Close All    [Opt-Cmd-W]
 Edit
   Undo    [Cmd-Z]
   Redo    [Shift-Cmd-Z]
@@ -38,7 +32,6 @@ Edit
   Emoji & Symbols    [Ctrl-Cmd-Space]
   Emoji & Symbols    [E]
 View
-  Show Sidebar    [Ctrl-Cmd-S]
 Playback
   Play / Pause    [Space]
   Next Track    [Cmd-Right]

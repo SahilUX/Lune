@@ -7,7 +7,15 @@ import AppKit
 final class AppRouter {
     static let shared = AppRouter()
     var selection: SidebarItem? = .albums
+    /// Bumped by the app menu's About and Settings: the main window closes any player overlay.
+    private(set) var revealRequest = 0
     private init() {}
+
+    /// Shows a page from the app menu: selects it and asks the window to uncover it.
+    func reveal(_ item: SidebarItem) {
+        selection = item
+        revealRequest += 1
+    }
 }
 
 struct ContentView: View {
@@ -26,7 +34,12 @@ struct ContentView: View {
     var body: some View {
         Group {
             if library.serverConfig == nil {
-                OnboardingView()
+                if router.selection == .about {
+                    // About Lune from the app menu before a server is set up.
+                    AboutView { router.selection = .albums }
+                } else {
+                    OnboardingView()
+                }
             } else {
                 mainLayout
             }
@@ -43,6 +56,7 @@ struct ContentView: View {
                     .transition(.opacity)
             }
         }
+        .onChange(of: router.revealRequest) { _, _ in revealPage() }
         .environment(drawer)
         .environment(\.isDrawerCovered, isPlayerOverlayShown)
         .focusedSceneValue(\.showSearch, library.serverConfig == nil ? nil : ShowSearchAction { showSearch() })
@@ -99,6 +113,12 @@ struct ContentView: View {
         }
     }
 
+    /// The app menu asked for About or Settings: close the player overlays so the page shows.
+    private func revealPage() {
+        if showFullPlayer { showFullPlayer = false }
+        showNowPlaying = false
+    }
+
     private var isPlayerOverlayShown: Bool { showNowPlaying || showFullPlayer }
 
     /// True while a text field or text view has keyboard focus in the key window.
@@ -141,25 +161,28 @@ struct ContentView: View {
                 switch collectionItem {
                 case .settings: SettingsView()
                 case .about: AboutView()
-                default:
-                    destinationView(for: collectionItem)
-                        // Details open in a drawer over the collection; the playback bar stays usable below.
-                        .detailDrawerHost()
-                        // An inset (not an overlay) so scrollable content stops above the
-                        // floating bar and the last row can scroll clear of it.
-                        .safeAreaInset(edge: .bottom, spacing: 0) {
-                            NowPlayingBar(showNowPlaying: $showNowPlaying)
-                                .padding(.horizontal, 16)
-                                .padding(.bottom, 14)
-                                .padding(.top, 4)
-                                .background(LuneColor.ground)
-                        }
+                default: destinationView(for: collectionItem)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LuneColor.ground)
+            // Details open in a drawer over any page (a sidebar playlist can be opened from
+            // Settings too); the playback bar stays usable below.
+            .detailDrawerHost()
+            // An inset (not an overlay) so scrollable content, and a page's pinned dock,
+            // stop above the floating bar.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                NowPlayingBar(showNowPlaying: $showNowPlaying)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 14)
+                    .padding(.top, 4)
+                    .background(LuneColor.ground)
+            }
         }
         .ignoresSafeArea(.container, edges: .top)
+        // The selection may have been set before this layout existed (the app menu's About
+        // or Settings while connecting).
+        .onAppear { select(router.selection) }
         .onChange(of: router.selection) { _, item in select(item) }
         // A playlist stays selected only while its drawer is open. When the drawer closes (Esc,
         // Back, clicking outside), the selection goes back to the collection behind it.

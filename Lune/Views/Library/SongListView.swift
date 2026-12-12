@@ -139,6 +139,8 @@ struct SongRow: View {
         .onHover { isHovered = $0 }
         .onTapGesture { playFromHere() }
         .contextMenu { commands }
+        // A change made elsewhere (the player's heart, Command-D) wins over a local toggle.
+        .onChange(of: song.isStarred) { _, _ in starredOverride = nil }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(isStarred ? "\(song.title), \(detail), favorite" : "\(song.title), \(detail)")
         .accessibilityAddTraits(isPlaying ? [.isButton, .isSelected] : .isButton)
@@ -182,6 +184,7 @@ struct SongRow: View {
                     try await SubsonicClient.shared.star(id: id)
                 }
                 await library.refreshStarred()
+                starredOverride = nil
             } catch {
                 starredOverride = wasStarred
             }

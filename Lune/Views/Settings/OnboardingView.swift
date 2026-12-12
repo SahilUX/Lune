@@ -79,6 +79,7 @@ struct OnboardingView: View {
                 .buttonStyle(LunePrimaryButtonStyle(fullWidth: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(serverURL.isEmpty || username.isEmpty || enteredSecret.isEmpty)
+                .accessibilityValue(isConnecting ? "Connecting" : "")
             }
         }
         .frame(minWidth: 500, minHeight: 400)

@@ -6,6 +6,7 @@ import SwiftUI
 /// and select the page.
 struct AboutCommands: Commands {
     @Environment(\.openWindow) private var openWindow
+    let library: LibraryStore
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
@@ -14,15 +15,15 @@ struct AboutCommands: Commands {
         CommandGroup(replacing: .appSettings) {
             Button("Settings…") { show(.settings) }
                 .keyboardShortcut(",", modifiers: .command)
+                // Before a server is set up the connect screen is the settings.
+                .disabled(library.serverConfig == nil)
         }
     }
 
     @MainActor
     private func show(_ item: SidebarItem) {
-        // Before a server is set up only the connect screen exists; About still makes sense.
-        if item == .settings, LibraryStore.shared.serverConfig == nil { return }
-        AppRouter.shared.selection = item
-        if let window = MainWindow.shared.window {
+        AppRouter.shared.reveal(item)
+        if let window = MainWindow.shared.window, window.isVisible {
             window.makeKeyAndOrderFront(nil)
         } else {
             openWindow(id: MainWindow.sceneID)
@@ -43,6 +44,8 @@ private enum AboutLink {
 /// 1f.15, the standard About screen: the icon tile at 96 and the name as the large title, the
 /// version, one sentence, then the rows in the standard order.
 struct AboutView: View {
+    /// Set when About is shown over the connect screen, which has no sidebar: Back returns.
+    var onBack: (() -> Void)? = nil
     @Environment(\.openURL) private var openURL
     @State private var showsLicences = false
 
@@ -56,7 +59,7 @@ struct AboutView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LuneTopBar()
+            LuneTopBar(back: onBack)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     LuneAppIconTile(size: 96)

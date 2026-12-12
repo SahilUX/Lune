@@ -99,7 +99,13 @@ own fonts in menus and alerts.
   sidebar. The sidebar is Lune's own 260 pt column (1f.2), not `NavigationSplitView`: the app tile and name, the
   destinations (Command-1 to Command-7), the playlists under a "Playlists" heading, and Settings and About Lune at
   the bottom. The selected row is pink with `#111111` content. `AppRouter.shared.selection` holds the selection,
-  so the app menu's About Lune and Settings (Command-,) open those pages in the main window.
+  so the app menu's About Lune and Settings (Command-,) open those pages in the main window, closing a player
+  overlay first. Before a server is set up, Settings is disabled and About Lune shows over the connect screen
+  with Back. Lune has one main window (File > New Window is removed), since the selection is shared.
+- The sidebar column is one stop in the Tab loop: while it has focus, the up and down arrows move the
+  selection through every row, playlists included, and the selected row shows the focus ring.
+- The playback bar stays at the bottom of every page, Settings and About included; a page's pinned dock sits
+  above it.
 - Every page has the 1f.3 top bar, which is also the window's drag area. Pages below a sidebar destination
   (Settings sections, a pinned certificate, the drawer) have the Back capsule; Command-[ goes back.
 - Album, artist, genre and playlist details open in a drawer from the right (`DrawerModel`). Opening an album

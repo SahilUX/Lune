@@ -31,8 +31,9 @@ struct LuneApp: App {
         // over the top of the sidebar.
         .windowStyle(.hiddenTitleBar)
         .commands {
-            AboutCommands()
-            SidebarCommands()
+            AboutCommands(library: libraryStore)
+            // One window: the sidebar selection is shared app state.
+            CommandGroup(replacing: .newItem) {}
             SearchCommands()
             PlaybackCommands()
         }
