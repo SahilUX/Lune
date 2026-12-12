@@ -24,8 +24,9 @@ enum LuneColor {
     static let fillStrong = dynamic(light: 0xE4E4E4, dark: 0x303030)
     /// Rarely used: the edge of the playback progress track.
     static let rule = dynamic(light: 0xE2E2E2, dark: 0x333333)
-    /// Keyboard focus: cobalt in light, lime in dark.
-    static let focus = dynamic(light: 0x1F35C9, dark: 0xC6E33A)
+    /// Keyboard focus: the ink colour, #111 in light and white in dark, so the one ring reads on
+    /// the ground, on surfaces and around the pink selected row alike.
+    static let focus = dynamic(light: 0x111111, dark: 0xFFFFFF)
     /// Destructive button fill and error text.
     static let danger = dynamic(light: 0xC8102E, dark: 0xFF6B7D)
     static var dangerFill: Color { danger }

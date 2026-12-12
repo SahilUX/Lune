@@ -157,7 +157,7 @@ struct FavoritesView: View {
                 } content: {
                     LuneMessageView(
                         title: "No favorites yet",
-                        message: "Select the heart on any song and it appears here, ready to shuffle.",
+                        message: "Heart a song in the player or from its menu, and it shows up here, ready to shuffle.",
                         systemImage: "heart")
                 }
             } else {

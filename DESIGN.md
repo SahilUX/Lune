@@ -42,7 +42,7 @@ The 1f.0 tokens. Lune's accent is pink.
 | danger / on-danger | `#C8102E` / white | `#FF6B7D` / `#111111` | `LuneDestructiveButtonStyle`, error text |
 | danger-tint | `#FDE2E7` | `#4A1521` | `LuneErrorBox`, error fields |
 | accent / on-accent | pink `#FF2E88` / `#111111` | same | selected sidebar row, switch on, accent chip |
-| focus | cobalt `#1F35C9` | lime `#C6E33A` | `LuneFocusRing` |
+| focus | ink `#111111` | white `#FFFFFF` | `LuneFocusRing` |
 | scrim | black 50% | black 60% | behind the drawer |
 
 Text on pink is always `#111111`, and pink never sits behind more than a short label. There is no "Use system
@@ -119,7 +119,7 @@ own fonts in menus and alerts.
 - Search is a sidebar item and Edit > Find (Cmd-F), which also puts the cursor in its field. A bare F opens the
   full player, except while typing in a text field or with a modifier held. Shuffle all is the Songs page's
   top-bar action.
-- Keyboard focus is the 1f ring: 3 pt in cobalt (light) or lime (dark), 2 pt outside the control, following its
+- Keyboard focus is the 1f ring: 3 pt in ink: #111 (light) or white (dark), 2 pt outside the control, following its
   radius (`LuneFocusRing`). Lune's button styles, fields and switches draw it in place of the system ring.
 - The expanded and full-screen players are overlays. The queue is a sheet with Done pinned at the bottom.
 - Settings is a page in the main window: Server, Playback, Cache and Last.fm as rows, each opening its own page.
