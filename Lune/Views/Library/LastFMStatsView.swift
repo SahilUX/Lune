@@ -25,7 +25,6 @@ enum LastFMStatsKind: Int, CaseIterable, Hashable {
 }
 
 struct LastFMStatsView: View {
-    @Environment(\.openSettings) private var openSettings
     @State private var kind: LastFMStatsKind = .recent
     @State private var period: LastFMPeriod = .month
     /// Whether a Last.fm session is stored; nil until the client actor has answered.
@@ -75,7 +74,7 @@ struct LastFMStatsView: View {
                     LuneMessageView(title: "Connect Last.fm",
                                     message: "Sign in to Last.fm in Settings to see your scrobbles and top plays here.",
                                     systemImage: "dot.radiowaves.left.and.right",
-                                    actionTitle: "Open Settings") { openSettings() }
+                                    actionTitle: "Open Settings") { AppRouter.shared.selection = .settings }
                 }
             }
         }

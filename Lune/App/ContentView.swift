@@ -1,15 +1,23 @@
 import SwiftUI
 import AppKit
 
+/// Where the main window is. The app menu's About and Settings commands set it too.
+@MainActor
+@Observable
+final class AppRouter {
+    static let shared = AppRouter()
+    var selection: SidebarItem? = .albums
+    private init() {}
+}
+
 struct ContentView: View {
     @Environment(LibraryStore.self) private var library
-    @State private var selectedSidebarItem: SidebarItem? = .albums
+    @Bindable private var router = AppRouter.shared
     /// The page behind the drawer. A sidebar playlist opens as a drawer over it, so this is
     /// the last selection that wasn't a playlist.
     @State private var collectionItem: SidebarItem = .albums
     /// Bumped by Find (Cmd-F) to put keyboard focus in the search field.
     @State private var searchFocusRequest = 0
-    @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var showNowPlaying = false
     @State private var showFullPlayer = false
     @State private var maxWindowSize = ScreenLimits.maxWindowSize
@@ -58,7 +66,7 @@ struct ContentView: View {
         .onAppear {
             #if DEBUG
             if let scenario = SnapshotState.current {
-                selectedSidebarItem = scenario.sidebarItem
+                router.selection = scenario.sidebarItem
                 showNowPlaying = [.expanded, .record, .lyrics, .noLyrics].contains(scenario)
                 showFullPlayer = scenario == .full
                 if scenario.sidebarItem == .search { searchFocusRequest += 1 }
@@ -71,6 +79,8 @@ struct ContentView: View {
                 }
             }
             #endif
+            // The page follows the router, which outlives this view (the app menu sets it too).
+            select(router.selection)
             // The user left full screen themselves (green button, Ctrl-Cmd-F).
             MainWindow.shared.onUnrequestedExit = {
                 withAnimation(.easeInOut(duration: 0.25)) { showFullPlayer = false }
@@ -104,7 +114,7 @@ struct ContentView: View {
     private func showSearch() {
         if showFullPlayer { showFullPlayer = false }
         showNowPlaying = false
-        selectedSidebarItem = .search
+        router.selection = .search
         searchFocusRequest += 1
     }
 
@@ -125,37 +135,38 @@ struct ContentView: View {
     // MARK: - Layout
 
     private var mainLayout: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            SidebarView(selection: $selectedSidebarItem)
-        } detail: {
-            NavigationStack {
-                destinationView(for: collectionItem)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(LuneColor.ground)
+        HStack(spacing: 0) {
+            SidebarView(selection: $router.selection)
+            Group {
+                switch collectionItem {
+                case .settings: SettingsView()
+                case .about: AboutView()
+                default:
+                    destinationView(for: collectionItem)
+                        // Details open in a drawer over the collection; the playback bar stays usable below.
+                        .detailDrawerHost()
+                        // An inset (not an overlay) so scrollable content stops above the
+                        // floating bar and the last row can scroll clear of it.
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            NowPlayingBar(showNowPlaying: $showNowPlaying)
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 14)
+                                .padding(.top, 4)
+                                .background(LuneColor.ground)
+                        }
+                }
             }
-            // Details open in a drawer over the collection; the playback bar stays usable below.
-            .detailDrawerHost()
-            // An inset (not an overlay) so scrollable content stops above the
-            // floating bar and the last row can scroll clear of it.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                NowPlayingBar(showNowPlaying: $showNowPlaying)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 14)
-                    .padding(.top, 4)
-                    .background(LuneColor.ground)
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LuneColor.ground)
         }
-        .onChange(of: selectedSidebarItem) { _, item in select(item) }
+        .ignoresSafeArea(.container, edges: .top)
+        .onChange(of: router.selection) { _, item in select(item) }
         // A playlist stays selected only while its drawer is open. When the drawer closes (Esc,
         // Back, clicking outside), the selection goes back to the collection behind it.
         .onChange(of: drawer.root) { _, root in
-            guard case .playlist(let id)? = selectedSidebarItem, root != .playlist(id) else { return }
-            selectedSidebarItem = collectionItem
+            guard case .playlist(let id)? = router.selection, root != .playlist(id) else { return }
+            router.selection = collectionItem
         }
-        // Every page draws its own large title, so the window toolbar would only be an empty
-        // strip above it. The sidebar toggle stays in View > Show/Hide Sidebar (Ctrl-Cmd-S).
-        .toolbar(.hidden, for: .windowToolbar)
         // Hidden behind a player overlay: out of the keyboard loop and the accessibility tree.
         .disabled(isPlayerOverlayShown)
         .accessibilityHidden(isPlayerOverlayShown)
@@ -172,7 +183,7 @@ struct ContentView: View {
         case .favorites: FavoritesView()
         case .lastFMStats: LastFMStatsView()
         // Playlists open in the drawer and never become the collection; Albums is a fallback.
-        case .playlist:  AlbumGridView()
+        case .playlist, .settings, .about: AlbumGridView()
         }
     }
 }
@@ -291,6 +302,8 @@ struct FullScreenState {
 @MainActor
 final class MainWindow {
     static let shared = MainWindow()
+    /// The main window's scene, for reopening it after it was closed.
+    static let sceneID = "main"
 
     private(set) weak var window: NSWindow?
 

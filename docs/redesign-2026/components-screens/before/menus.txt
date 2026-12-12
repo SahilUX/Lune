@@ -1,0 +1,62 @@
+Lune
+  About Lune
+  —
+  Settings…    [Cmd-,]
+  —
+  Services
+  —
+  Hide Lune    [Cmd-H]
+  Hide Others    [Opt-Cmd-H]
+  Show All
+  —
+  Quit Lune    [Cmd-Q]
+File
+  New Window    [Cmd-N]
+  —
+  —
+  Close    [Cmd-W]
+  Close All    [Opt-Cmd-W]
+Edit
+  Undo    [Cmd-Z]
+  Redo    [Shift-Cmd-Z]
+  —
+  Cut    [Cmd-X]
+  Copy    [Cmd-C]
+  Paste    [Cmd-V]
+  Delete
+  Select All    [Cmd-A]
+  —
+  Find    [Cmd-F]
+  —
+  AutoFill
+    Contact…
+    Passwords…
+    Credit Card…
+  Start Dictation…
+  Start Dictation…    [D]
+  Emoji & Symbols    [Cmd-Space]
+  Emoji & Symbols    [Ctrl-Cmd-Space]
+  Emoji & Symbols    [E]
+View
+  Show Sidebar    [Ctrl-Cmd-S]
+Playback
+  Play / Pause    [Space]
+  Next Track    [Cmd-Right]
+  Previous Track    [Cmd-Left]
+  —
+  Volume Up    [Cmd-Up]
+  Volume Down    [Cmd-Down]
+  —
+  Star Current Track    [Cmd-D]
+Window
+  Minimize    [Cmd-M]
+  Zoom
+  —
+  About Lune
+  —
+  Bring All to Front
+  —
+  Albums
+Help
+  Lune Help    [Cmd-?]
+  Toggle Sidebar    [Opt-Cmd-S]

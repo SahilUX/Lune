@@ -88,29 +88,43 @@ struct AlbumGridView: View {
 
 // MARK: - Page scaffold
 
-/// A library collection page: large title, one line of context, a controls row, then the
-/// collection. Scrolling stops above the playback bar (the bar is an inset).
-struct LibraryPage<Controls: View, Content: View>: View {
+/// A library collection page (1f.3, 1f.4): the top bar, the large title with one line of
+/// context, a controls row, then the collection. A sidebar destination has no Back; its one
+/// top-bar action, if any, sits at the right. Scrolling stops above the playback bar (the bar
+/// is an inset), and the bar title fades in once the large title scrolls away.
+struct LibraryPage<Controls: View, Content: View, BarAction: View>: View {
     let title: String
     var subtitle: String? = nil
     @ViewBuilder var controls: Controls
     @ViewBuilder var content: Content
+    @ViewBuilder var barAction: BarAction
+    @State private var titleHidden = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                LunePageHeader(title: title, subtitle: subtitle)
-                controls
-                content
+        VStack(spacing: 0) {
+            LuneTopBar(title: title, showsTitle: titleHidden) { barAction }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    LunePageHeader(title: title, subtitle: subtitle)
+                        .luneTitleAnchor(isHidden: $titleHidden)
+                    controls
+                    content
+                }
+                .padding(.horizontal, LuneMetric.pagePadding)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, LuneMetric.pagePadding)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .lunePageScrollSpace()
         }
         .background(LuneColor.ground)
         .navigationTitle(title)
-        .hidesToolbarTitle()
+    }
+}
+
+extension LibraryPage where BarAction == EmptyView {
+    init(title: String, subtitle: String? = nil, @ViewBuilder controls: () -> Controls, @ViewBuilder content: () -> Content) {
+        self.init(title: title, subtitle: subtitle, controls: controls, content: content, barAction: { EmptyView() })
     }
 }
 
@@ -256,23 +270,5 @@ struct AlbumListRow: View {
         }
         .buttonStyle(RowButtonStyle())
         .drawerOpener(.album(album))
-    }
-}
-
-/// A full-width row that shows a neutral fill on hover.
-struct RowButtonStyle: ButtonStyle {
-    @State private var isHovered = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(LuneColor.ink)
-            .padding(.horizontal, 8)
-            .background(
-                RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous)
-                    .fill(configuration.isPressed ? LuneColor.fillStrong : (isHovered ? LuneColor.fill : .clear))
-            )
-            .luneButtonFocus()
-            .padding(.horizontal, -8)
-            .onHover { isHovered = $0 }
     }
 }
