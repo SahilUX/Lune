@@ -100,8 +100,9 @@ Archivo (variable, SIL OFL 1.1) ships in `Lune/Resources/Fonts` and is registere
   button styles and fields draw it in place of the system ring; native menus, pickers and toggles keep theirs.
 - The expanded and full-screen players are overlays. The queue is a sheet with Done pinned at the bottom.
 - Settings has four tabs (Server, Playback, Cache, Last.fm). Playback, Cache and the Last.fm toggle apply at
-  once. Server details are saved with Save. Each tab has a muted "About Lune" link, the only About entry
-  besides the app menu.
+  once. Server details are saved with Save. Under each server address field (here and in onboarding), a one-line
+  muted note (`PlainHTTPNote`) warns when the address is plain `http://` to a host other than localhost; it never
+  blocks Test connection or Save. Each tab has a muted "About Lune" link, the only About entry besides the app menu.
 - Certificate warnings stay native alerts.
 
 ### 2.3 Key Views

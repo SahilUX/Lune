@@ -320,6 +320,33 @@ struct LuneField<Field: View>: View {
     }
 }
 
+/// A one-line note under a server address field when the address uses plain http to a host other than this Mac.
+/// It warns only; nothing is blocked.
+struct PlainHTTPNote: View {
+    let address: String
+
+    var body: some View {
+        if Self.isUnencrypted(address) {
+            Label("This address isn't encrypted. Anyone on your network could read your sign-in.",
+                  systemImage: "exclamationmark.triangle")
+                .font(LuneFont.meta)
+                .foregroundStyle(LuneColor.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// True when the trimmed address starts with `http://` and its host is not localhost, 127.0.0.1 or ::1.
+    static func isUnencrypted(_ address: String) -> Bool {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.lowercased().hasPrefix("http://"),
+              let components = URLComponents(string: trimmed),
+              components.scheme?.lowercased() == "http",
+              var host = components.host?.lowercased(), !host.isEmpty else { return false }
+        if host.hasPrefix("[") && host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
+        return !["localhost", "127.0.0.1", "::1"].contains(host)
+    }
+}
+
 /// The search field above a library collection.
 struct LuneSearchField: View {
     let prompt: String
