@@ -14,15 +14,19 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Empty: the title bar is hidden, so this bar is the window's drag area.
+            LuneTopBar()
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Image(nsImage: NSApp.applicationIconImage)
-                            .resizable()
-                            .frame(width: 64, height: 64)
-                            .accessibilityHidden(true)
+                        LuneAppIconTile(size: 96)
+                            .padding(.bottom, 4)
                         LunePageHeader(title: "Connect to your server",
                                        subtitle: "Lune plays your music from Navidrome or any Subsonic server.")
+                    }
+
+                    if !error.isEmpty {
+                        LuneErrorBox(title: "Couldn't connect", message: error)
                     }
 
                     VStack(alignment: .leading, spacing: 16) {
@@ -37,10 +41,9 @@ struct OnboardingView: View {
                             TextField("", text: $username)
                         }
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Sign in with").font(LuneFont.bodyStrong)
+                            Text("Sign in with").font(LuneFont.label)
                             LuneSegmented(options: [("Password", AuthMethod.password), ("API key", AuthMethod.apiKey)],
                                           selection: $signInMethod)
-                                .fixedSize()
                         }
                         switch signInMethod {
                         case .password:
@@ -48,42 +51,38 @@ struct OnboardingView: View {
                         case .apiKey:
                             LuneField(label: "API key") { SecureField("", text: $apiKey) }
                             Text("An OpenSubsonic API key (Navidrome 0.65.0 and later). Lune sends it instead of your password.")
-                                .font(LuneFont.meta)
+                                .font(LuneFont.detail)
                                 .foregroundStyle(LuneColor.inkMuted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-
-                    if !error.isEmpty {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .font(LuneFont.bodyStrong)
-                            .foregroundStyle(LuneColor.danger)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
+                .disabled(isConnecting)
                 .frame(maxWidth: 420, alignment: .leading)
                 .padding(.horizontal, LuneMetric.pagePadding)
-                .padding(.top, 48)
+                .padding(.top, 16)
                 .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
             }
 
             LuneFooter {
                 Button {
-                    Task { await connect() }
+                    if !isConnecting { Task { await connect() } }
                 } label: {
-                    HStack(spacing: 8) {
+                    Label {
+                        Text("Connect")
+                    } icon: {
                         if isConnecting {
                             ProgressView().controlSize(.small).tint(LuneColor.onPrimary)
+                        } else {
+                            Image(systemName: "arrow.right")
                         }
-                        Text(isConnecting ? "Connecting…" : "Connect")
                     }
                 }
                 .buttonStyle(LunePrimaryButtonStyle(fullWidth: true))
-                .frame(maxWidth: 420)
-                .frame(maxWidth: .infinity)
                 .keyboardShortcut(.defaultAction)
-                .disabled(serverURL.isEmpty || username.isEmpty || enteredSecret.isEmpty || isConnecting)
+                .disabled(serverURL.isEmpty || username.isEmpty || enteredSecret.isEmpty)
+                .accessibilityValue(isConnecting ? "Connecting" : "")
             }
         }
         .frame(minWidth: 500, minHeight: 400)

@@ -1,60 +1,74 @@
 # Design Document — Lune
 ### Native macOS Navidrome Client
-**Version:** 1.2 (redesign 2026)
-**Date:** 2026-12-11
+**Version:** 1.3 (standard components)
+**Date:** 2026-12-12
 
 ---
 
 ## 1. Visual Design
 
 ### 1.1 Source of the rules
-Lune uses the house brand from sahilsaleem.com. The rules live in section 1e ("Page rules: hierarchy, lists, actions") of
-[`docs/redesign/design.md` in SahilUX/sahilsaleem.com](https://github.com/SahilUX/sahilsaleem.com/blob/main/docs/redesign/design.md#1e-page-rules-hierarchy-lists-actions-sahil-2026-12-10).
-Read that section before you change a screen. [`docs/redesign-2026.md`](docs/redesign-2026.md) records how
-the rules apply to Lune (decisions D1 to D8), and
-[`docs/redesign-2026/screens/index.html`](docs/redesign-2026/screens/index.html) shows every screen before and after the change.
+Lune uses the house brand from sahilsaleem.com, in
+[`docs/redesign/design.md` in SahilUX/sahilsaleem.com](https://github.com/SahilUX/sahilsaleem.com/blob/main/docs/redesign/design.md).
+Two sections of it govern every screen; read them before you change one:
 
-The shared pieces are in `Lune/Components/LuneDesign.swift` (colours, type, metrics, buttons, fields, page
-header, message view, footer) and `Lune/Components/DetailDrawer.swift` (the detail drawer). Build new screens from
-them, not from system styles.
+- **1e, page rules** ([link](https://github.com/SahilUX/sahilsaleem.com/blob/main/docs/redesign/design.md#1e-page-rules-hierarchy-lists-actions-sahil-2026-12-10)):
+  one roomy row per item, details on their own page or drawer, one clear primary action, actions styled by kind,
+  one title per page, and no "Use system colors" option.
+- **1f, standard components** ([link](https://github.com/SahilUX/sahilsaleem.com/blob/main/docs/redesign/design.md#1f-standard-components-sahil-2026-12-11)):
+  the same sidebar, top bar, rows, buttons, fields, switches, segmented control, sheets, confirm dialog, chips,
+  empty, loading and error states, About screen and icon tile in every app. Only the accent changes between apps.
+
+[`docs/redesign-2026.md`](docs/redesign-2026.md) records the first redesign's decisions (D1 to D8).
+[`docs/redesign-2026/components-screens/index.html`](docs/redesign-2026/components-screens/index.html) shows every
+window and page before and after the 1e/1f pass, in light and dark, and lists where Lune departs from 1f.
+
+The components live in `Lune/Components/LuneDesign.swift` (tokens, type, buttons, rows, fields, switch,
+segmented control, chips, empty and error states, confirm dialog, icon tile), `Lune/Components/LuneChrome.swift`
+(top bar, Back, window drag area) and `Lune/Views/Sidebar/SidebarView.swift` (the sidebar). Build new screens from
+them, not from system styles, and don't draw a screen's own button, row or Back.
 
 ### 1.2 Colour
-Lune uses black and white. Colour comes from album artwork.
+The 1f.0 tokens. Lune's accent is pink.
 
-| Role | Light | Dark | Token |
+| Token | Light | Dark | In code |
 |---|---|---|---|
-| Ground | `#FFFFFF` | `#111111` | `LuneColor.ground` |
-| Main text | `#111111` | `#FFFFFF` | `LuneColor.ink` |
-| Secondary text | `#555555` | `#BDBDBD` | `LuneColor.inkMuted` |
-| Control fills | `#F0F0F0` | `#242424` | `LuneColor.fill` |
-| Primary action | `#111111`, white text | `#111111`, white text, hairline | `LunePrimaryButtonStyle` |
-| Selected navigation | ink fill, ground text | ink fill, ground text | `LuneColor.selectedFill` |
-| Keyboard focus | cobalt `#1F35C9` | lime `#C6E33A` | `LuneColor.focus` |
-| Destructive | `#C8102E` fill, white text | same | `LuneDestructiveButtonStyle` |
+| ground | `#FFFFFF` | `#111111` | `LuneColor.ground` |
+| ink | `#111111` | `#FFFFFF` | `LuneColor.ink` |
+| muted | `#555555` | `#BDBDBD` | `LuneColor.inkMuted` |
+| surface | `#F0F0F0` | `#242424` | `LuneColor.fill` / `surface` |
+| raised | `#FFFFFF` | `#1E1E1E` | `LuneColor.raised` (sheets, drawer, dialogs) |
+| primary / on-primary | `#111111` / white | white / `#111111` | `LunePrimaryButtonStyle`, selected segment |
+| danger / on-danger | `#C8102E` / white | `#FF6B7D` / `#111111` | `LuneDestructiveButtonStyle`, error text |
+| danger-tint | `#FDE2E7` | `#4A1521` | `LuneErrorBox`, error fields |
+| accent / on-accent | pink `#FF2E88` / `#111111` | same | selected sidebar row, switch on, accent chip |
+| focus | ink `#111111` | white `#FFFFFF` | `LuneFocusRing` |
+| scrim | black 50% | black 60% | behind the drawer |
 
-Pink `#FF2E88` is only for small marks, such as a starred heart. Never put text on pink. There is no
-"use system colours" setting. The full-screen player is always dark.
+Text on pink is always `#111111`, and pink never sits behind more than a short label. There is no "Use system
+colors" setting: Lune follows the Mac's light or dark appearance, always in these palettes. The full-screen
+player is always dark.
 
 ### 1.3 Typography
 Archivo (variable, SIL OFL 1.1) ships in `Lune/Resources/Fonts` and is registered at launch.
-`LuneFont` falls back to the system font if registration fails.
-
-- Headings: Archivo width 62, weight 900. 38 pt for a page title (`LuneFont.display`), 26 pt for a smaller
-  heading (`LuneFont.heading`), 20 pt for a section.
-- Body: regular-width Archivo, 14 pt. Metadata: 12 pt, in secondary text.
-- No eyebrows (small labels above headings). Put context in the heading or the line under it.
-- macOS keeps its own fonts in menus, title bars, alerts and the Settings tab bar.
+`LuneFont` falls back to the system font if registration fails. The 1f.0 scale: large title 44 and numeral 96
+(width 62, weight 900), sheet title 28 (same cut), bar title and row name 17 bold, button 17 bold, body 16,
+action 16 semibold, detail 14, section heading 15 bold (muted), label 13 semibold. No eyebrows. macOS keeps its
+own fonts in menus and alerts.
 
 ### 1.4 Hierarchy and actions
-- One filled (primary) action per screen. In forms and flows it is pinned at the bottom in a `LuneFooter`.
-- Every page starts with a large title (`LunePageHeader`) and a muted line under it.
-- Lists are one roomy row per item: artwork, name, one detail line. Details and actions open on the item's
-  drawer or page.
-- Neutral secondary actions are plain text (`LunePlainButtonStyle`).
-- Destructive actions are a red button with a trash icon (`LuneDestructiveButton`), shown alone and always
-  confirmed first.
+- One filled primary action per page. In forms and flows it is pinned in the dock (`LuneFooter`); a list page
+  has none pinned.
+- Every page starts with the top bar (`LuneTopBar`) and a large title (`LunePageHeader`) with one muted line.
+  The bar title fades in when the large title scrolls away.
+- Lists are one 1f.8 row per item (`LuneRowContent` in a `RowButtonStyle` button): a 40 leading, the name, one
+  detail line, an optional value or chip, a chevron when it opens something. No inline actions: they live on the
+  item's drawer or page and in the context menu.
+- Neutral secondary actions are plain text (`LunePlainButtonStyle`). Edits are an icon beside the thing.
+- Destructive actions are a red button alone at the end of the content (`LuneDestructiveButton`), with a trash
+  icon only when something is deleted, and always confirmed in Lune's own dialog (`LuneConfirmDialog`).
 - Image tiles have no container: artwork, then the title and one muted line under it.
-- Empty states and errors are separate (`LuneMessageView`). An error gives a "Try again" action.
+- Empty states (`LuneMessageView`), inline errors (`LuneErrorBox`) and loading skeletons (`SkeletonRows`) follow 1f.14.
 
 ---
 
@@ -62,30 +76,38 @@ Archivo (variable, SIL OFL 1.1) ships in `Lune/Resources/Fonts` and is registere
 
 ### 2.1 Window Structure
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  Title bar                                                  │
-├──────────────┬──────────────────────────────────────────────┤
-│  Lune        │  Large title                                 │
-│  Shuffle all │  Muted line                                  │
-│              │  [search] [sort] [view]            [Primary] │
-│  Search      │                                              │
+┌──────────────┬──────────────────────────────────────────────┐
+│ ● ● ●        │  Top bar (Back · bar title · one action)     │
+│ [icon] Lune  │  Large title                                 │
+│              │  Muted line                                  │
+│  Search      │  [search] [sort] [view]                      │
 │  Artists     │                                              │
 │  Albums      │  Content                     ┌──────────────┤
 │  Songs       │                              │ Detail drawer│
 │  Genres      │                              │ (album,      │
 │  Favorites   │                              │  artist,     │
 │  Last.fm     │                              │  genre,      │
-│              │                              │  playlist)   │
-│  Playlists   │                              │              │
-├──────────────┴──────────────────────────────┴──────────────┤
-│  Now Playing bar (76 pt, filled strip)                      │
-└─────────────────────────────────────────────────────────────┘
+│  Playlists   │                              │  playlist)   │
+│  …           │                              │              │
+│  Settings    ├──────────────────────────────┴──────────────┤
+│  About Lune  │  Now Playing bar                             │
+└──────────────┴──────────────────────────────────────────────┘
 ```
 
 ### 2.2 Navigation Model
-- `NavigationSplitView` with the sidebar and one page per sidebar item. The sidebar is a native
-  `List(selection:)`; the selected row draws the ink fill itself, because the system highlight ignores the tint.
-  The window has no toolbar (each page draws its own title); the sidebar toggle is View > Show Sidebar (Ctrl-Cmd-S).
+- The title bar is hidden (`.windowStyle(.hiddenTitleBar)`) and the window buttons sit over the top of the
+  sidebar. The sidebar is Lune's own 260 pt column (1f.2), not `NavigationSplitView`: the app tile and name, the
+  destinations (Command-1 to Command-7), the playlists under a "Playlists" heading, and Settings and About Lune at
+  the bottom. The selected row is pink with `#111111` content. `AppRouter.shared.selection` holds the selection,
+  so the app menu's About Lune and Settings (Command-,) open those pages in the main window, closing a player
+  overlay first. Before a server is set up, Settings is disabled and About Lune shows over the connect screen
+  with Back. Lune has one main window (File > New Window is removed), since the selection is shared.
+- The sidebar column is one stop in the Tab loop: while it has focus, the up and down arrows move the
+  selection through every row, playlists included, and the selected row shows the focus ring.
+- The playback bar stays at the bottom of every page, Settings and About included; a page's pinned dock sits
+  above it.
+- Every page has the 1f.3 top bar, which is also the window's drag area. Pages below a sidebar destination
+  (Settings sections, a pinned certificate, the drawer) have the Back capsule; Command-[ goes back.
 - Album, artist, genre and playlist details open in a drawer from the right (`DrawerModel`). Opening an album
   from an artist drawer, or Show Album and Show Artist on a song row, pushes onto the drawer's stack, and Back
   returns. Esc, Back or clicking outside closes it. Changing the sidebar item closes it.
@@ -95,14 +117,17 @@ Archivo (variable, SIL OFL 1.1) ships in `Lune/Resources/Fonts` and is registere
   to the drawer's Back. Closing it returns focus to the tile or row that opened it. While a player overlay covers
   the drawer, Esc closes the player, not the drawer.
 - Search is a sidebar item and Edit > Find (Cmd-F), which also puts the cursor in its field. A bare F opens the
-  full player, except while typing in a text field or with a modifier held.
-- Keyboard focus is a 2 pt cobalt (light) or lime (dark) ring 3 pt outside the control (`LuneFocusRing`). Lune's
-  button styles and fields draw it in place of the system ring; native menus, pickers and toggles keep theirs.
+  full player, except while typing in a text field or with a modifier held. Shuffle all is the Songs page's
+  top-bar action.
+- Keyboard focus is the 1f ring: 3 pt in ink: #111 (light) or white (dark), 2 pt outside the control, following its
+  radius (`LuneFocusRing`). Lune's button styles, fields and switches draw it in place of the system ring.
 - The expanded and full-screen players are overlays. The queue is a sheet with Done pinned at the bottom.
-- Settings has four tabs (Server, Playback, Cache, Last.fm). Playback, Cache and the Last.fm toggle apply at
-  once. Server details are saved with Save. Under each server address field (here and in onboarding), a one-line
-  muted note (`PlainHTTPNote`) warns when the address is plain `http://` to a host other than localhost; it never
-  blocks Test connection or Save. Each tab has a muted "About Lune" link, the only About entry besides the app menu.
+- Settings is a page in the main window: Server, Playback, Cache and Last.fm as rows, each opening its own page.
+  Playback, Cache and the Last.fm switch apply at once; Server details are saved with the pinned Save. Under each server
+  address field (here and in onboarding), a one-line muted note (`PlainHTTPNote`) warns when the address is plain
+  `http://` to a host other than localhost; it never blocks Test connection or Save.
+- About Lune is the 1f.15 About page: icon tile, name, version, one sentence, then Made by, Privacy policy,
+  Send feedback, Open-source licences (a sheet) and GitHub.
 - Certificate warnings stay native alerts.
 
 ### 2.3 Key Views
@@ -115,7 +140,7 @@ Archivo (variable, SIL OFL 1.1) ships in `Lune/Resources/Fonts` and is registere
 
 **FullPlayerView** — full-screen player, always dark, with the same transport.
 
-**QueueView** — sheet with drag to reorder, remove, Clear queue (confirmed) and Done.
+**QueueView** — sheet with drag to reorder, remove, Clear the queue (confirmed) and Done.
 
 **SearchView** — artists, albums and songs from the server as you type. Opened from the sidebar or Edit > Find (Cmd-F). Results open in the drawer.
 
@@ -352,6 +377,9 @@ Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key i
 | Search | ⌘F |
 | Now Playing | ⌘L |
 | Star current track | ⌘D |
+| Sidebar destinations | ⌘1 to ⌘7 |
+| Back | ⌘[ |
+| Settings | ⌘, |
 
 ---
 

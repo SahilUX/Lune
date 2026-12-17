@@ -15,7 +15,8 @@ struct SearchView: View {
             LuneSearchField(prompt: "Search your library", text: $query, focusRequest: focusRequest)
         } content: {
             if query.isEmpty {
-                LibraryEmptyLine(text: "Type to search artists, albums and songs.")
+                LibraryEmptyLine(text: "Type to search artists, albums and songs.",
+                                 systemImage: "magnifyingglass", title: "Search your library")
             } else if isSearching {
                 SkeletonRows(count: 6)
             } else if let result, !(result.artists.isEmpty && result.albums.isEmpty && result.songs.isEmpty) {
@@ -24,15 +25,13 @@ struct SearchView: View {
                         section("Artists") {
                             ForEach(result.artists) { artist in
                                 Button { drawer.open(.artist(artist)) } label: {
-                                    HStack(spacing: 14) {
+                                    LuneRowContent(name: artist.name,
+                                                   detail: artist.albumCount == 1 ? "1 album" : "\(artist.albumCount) albums") {
                                         AsyncArtwork(coverArtId: artist.coverArtId, size: 120, cornerRadius: 999)
                                             .frame(width: 40, height: 40)
                                             .clipShape(Circle())
-                                        Text(artist.name).font(LuneFont.bodyStrong)
-                                        Spacer()
+                                            .accessibilityHidden(true)
                                     }
-                                    .padding(.vertical, 6)
-                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(RowButtonStyle())
                                 .drawerOpener(.artist(artist))
@@ -55,7 +54,8 @@ struct SearchView: View {
                     }
                 }
             } else {
-                LibraryEmptyLine(text: "Nothing matches “\(query)”.")
+                LibraryEmptyLine(text: "Nothing matches “\(query)”. Try another spelling or a shorter search.",
+                                 systemImage: "magnifyingglass", title: "No results")
             }
         }
         // A new keystroke cancels the previous task, so a slow earlier search can never
@@ -80,8 +80,8 @@ struct SearchView: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(LuneFont.section).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) { content() }
+            LuneSectionHeading(title)
+            VStack(spacing: 4) { content() }
         }
     }
 }

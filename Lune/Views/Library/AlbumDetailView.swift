@@ -15,10 +15,10 @@ struct AlbumDetailView: View {
     private var facts: String {
         let songs = displayAlbum.songs.isEmpty ? displayAlbum.songCount : displayAlbum.songs.count
         let minutes = max(1, displayAlbum.duration / 60)
-        return [displayAlbum.year.map(String.init),
-                songs == 1 ? "1 track" : "\(songs) tracks",
-                "\(minutes) min",
-                displayAlbum.genre].compactMap { $0 }.joined(separator: " · ")
+        return [displayAlbum.artist,
+                displayAlbum.year.map(String.init),
+                songs == 1 ? "1 song" : "\(songs) songs",
+                "\(minutes) min"].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var artist: Artist? {
@@ -29,57 +29,47 @@ struct AlbumDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: LuneMetric.groupSpacing) {
-                LunePageHeader(title: displayAlbum.name)
-
-                HStack(alignment: .top, spacing: 28) {
-                    AsyncArtwork(coverArtId: displayAlbum.coverArtId, size: 600)
-                        .frame(width: 220, height: 220)
+                HStack(alignment: .bottom, spacing: 24) {
+                    AsyncArtwork(coverArtId: displayAlbum.coverArtId, size: 600, cornerRadius: 22)
+                        .frame(width: 200, height: 200)
                         .accessibilityHidden(true)
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        if let artist {
-                            Button(displayAlbum.artist) { drawer.push(.artist(artist)) }
-                                .buttonStyle(LunePlainButtonStyle())
-                                .font(LuneFont.title)
-                                .accessibilityHint("Shows the artist's albums")
-                        } else {
-                            Text(displayAlbum.artist).font(LuneFont.title)
-                        }
-                        Text(facts)
-                            .font(LuneFont.body)
-                            .foregroundStyle(LuneColor.inkMuted)
-
-                        Button {
-                            player.play(songs: sortedSongs, startingAt: 0)
-                        } label: {
-                            Label("Play", systemImage: "play.fill")
-                        }
-                        .buttonStyle(LunePrimaryButtonStyle())
-                        .disabled(sortedSongs.isEmpty)
-                        .padding(.top, 10)
-
-                        Button {
-                            player.enqueue(songs: sortedSongs)
-                        } label: {
-                            Label("Add to queue", systemImage: "text.badge.plus")
-                        }
-                        .buttonStyle(LunePlainButtonStyle())
-                        .disabled(sortedSongs.isEmpty)
-                    }
-                    .frame(maxWidth: 320, alignment: .leading)
+                    LunePageHeader(title: displayAlbum.name, subtitle: facts)
                 }
 
-                VStack(spacing: 0) {
+                // One filled action, then plain text actions (1e.3), on their own line so
+                // none of them is squeezed.
+                HStack(spacing: 20) {
+                    Button {
+                        player.play(songs: sortedSongs, startingAt: 0)
+                    } label: {
+                        Label("Play", systemImage: "play.fill")
+                    }
+                    .buttonStyle(LunePrimaryButtonStyle(fullWidth: false))
+                    .fixedSize()
+                    .disabled(sortedSongs.isEmpty)
+
+                    Button {
+                        player.enqueue(songs: sortedSongs)
+                    } label: {
+                        Label("Add to queue", systemImage: "text.badge.plus")
+                    }
+                    .buttonStyle(LunePlainButtonStyle())
+                    .fixedSize()
+                    .disabled(sortedSongs.isEmpty)
+
+                    if let artist {
+                        Button("More by this artist") { drawer.push(.artist(artist)) }
+                            .buttonStyle(LunePlainButtonStyle(muted: true))
+                            .fixedSize()
+                            .accessibilityHint("Shows the artist's albums")
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                LazyVStack(spacing: 4) {
                     ForEach(sortedSongs) { song in
                         SongRow(song: song, showAlbum: false, collection: sortedSongs)
                     }
-                }
-
-                HStack {
-                    Spacer()
-                    Button("Done") { drawer.close() }
-                        .buttonStyle(LunePlainButtonStyle())
-                        .accessibilityHint("Closes the album and returns to the collection")
                 }
             }
             .padding(.horizontal, LuneMetric.pagePadding)

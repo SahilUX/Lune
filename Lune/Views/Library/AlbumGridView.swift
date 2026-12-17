@@ -48,7 +48,8 @@ struct AlbumGridView: View {
             } else if albums.isEmpty {
                 LibraryEmptyLine(text: searchText.isEmpty && genreFilter == nil
                                  ? "No albums on this server yet."
-                                 : "No albums match. Try another search or genre.")
+                                 : "No albums match. Try another search or genre.",
+                                 systemImage: "square.stack", title: "No albums")
             } else if useGridView {
                 LazyVGrid(columns: AlbumTile.columns, alignment: .leading, spacing: 28) {
                     ForEach(albums) { album in
@@ -56,7 +57,7 @@ struct AlbumGridView: View {
                     }
                 }
             } else {
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 4) {
                     ForEach(albums) { album in
                         AlbumListRow(album: album) { drawer.open(.album(album)) }
                     }
@@ -79,74 +80,103 @@ struct AlbumGridView: View {
         } label: {
             LuneMenuLabel(title: genreFilter ?? "All genres")
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .luneMenuControl()
         .accessibilityLabel("Genre filter: \(genreFilter ?? "All genres")")
     }
 }
 
 // MARK: - Page scaffold
 
-/// A library collection page: large title, one line of context, a controls row, then the
-/// collection. Scrolling stops above the playback bar (the bar is an inset).
-struct LibraryPage<Controls: View, Content: View>: View {
+/// A library collection page (1f.3, 1f.4): the top bar, the large title with one line of
+/// context, a controls row, then the collection. A sidebar destination has no Back; its one
+/// top-bar action, if any, sits at the right. Scrolling stops above the playback bar (the bar
+/// is an inset), and the bar title fades in once the large title scrolls away.
+struct LibraryPage<Controls: View, Content: View, BarAction: View>: View {
     let title: String
     var subtitle: String? = nil
     @ViewBuilder var controls: Controls
     @ViewBuilder var content: Content
+    @ViewBuilder var barAction: BarAction
+    @State private var titleHidden = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                LunePageHeader(title: title, subtitle: subtitle)
-                controls
-                content
+        VStack(spacing: 0) {
+            LuneTopBar(title: title, showsTitle: titleHidden) { barAction }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    LunePageHeader(title: title, subtitle: subtitle)
+                        .luneTitleAnchor(isHidden: $titleHidden)
+                    controls
+                    content
+                }
+                .padding(.horizontal, LuneMetric.pagePadding)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, LuneMetric.pagePadding)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .lunePageScrollSpace()
         }
         .background(LuneColor.ground)
         .navigationTitle(title)
-        .hidesToolbarTitle()
+    }
+}
+
+extension LibraryPage where BarAction == EmptyView {
+    init(title: String, subtitle: String? = nil, @ViewBuilder controls: () -> Controls, @ViewBuilder content: () -> Content) {
+        self.init(title: title, subtitle: subtitle, controls: controls, content: content, barAction: { EmptyView() })
     }
 }
 
 struct LibraryEmptyLine: View {
     let text: String
+    var systemImage: String? = nil
+    var title: String = "Nothing here"
 
     var body: some View {
-        Text(text)
-            .font(LuneFont.body)
-            .foregroundStyle(LuneColor.inkMuted)
-            .padding(.vertical, 24)
+        LuneMessageView(title: title, message: text, systemImage: systemImage)
     }
 }
 
-/// Grid or list, as two icons; the selected one is filled.
+extension View {
+    /// A `Menu` that shows its `LuneMenuLabel` fill (a borderless menu style would flatten it).
+    func luneMenuControl() -> some View {
+        menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+    }
+}
+
+/// Grid or list, as the 1f.10 segmented control with two icon segments.
 struct ViewModeToggle: View {
     @Binding var useGrid: Bool
 
     var body: some View {
-        HStack(spacing: 2) {
-            Button { withAnimation(.easeOut(duration: 0.2)) { useGrid = true } } label: {
-                Image(systemName: "square.grid.2x2")
-            }
-            .buttonStyle(LuneIconButtonStyle(size: 30, isActive: useGrid))
-            .accessibilityLabel("Grid")
-            .accessibilityAddTraits(useGrid ? .isSelected : [])
-
-            Button { withAnimation(.easeOut(duration: 0.2)) { useGrid = false } } label: {
-                Image(systemName: "list.bullet")
-            }
-            .buttonStyle(LuneIconButtonStyle(size: 30, isActive: !useGrid))
-            .accessibilityLabel("List")
-            .accessibilityAddTraits(useGrid ? [] : .isSelected)
+        HStack(spacing: 0) {
+            segment(systemImage: "square.grid.2x2", label: "Grid", isSelected: useGrid, grid: true)
+            segment(systemImage: "list.bullet", label: "List", isSelected: !useGrid, grid: false)
         }
-        .padding(2)
-        .background(LuneColor.fill, in: RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous))
+        .padding(4)
+        .background(LuneColor.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func segment(systemImage: String, label: String, isSelected: Bool, grid: Bool) -> some View {
+        Button { withAnimation(.easeOut(duration: 0.2)) { useGrid = grid } } label: {
+            Image(systemName: systemImage)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(isSelected ? LuneColor.onPrimary : LuneColor.ink)
+                .frame(width: 48, height: 44)
+                .background {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous)
+                            .fill(LuneColor.primaryFill)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(LuneBareButtonStyle(radius: LuneMetric.radiusControl))
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -216,7 +246,7 @@ struct AlbumTile: View {
                     .foregroundStyle(LuneColor.ink)
                     .lineLimit(2)
                 Text(detail)
-                    .font(LuneFont.meta)
+                    .font(LuneFont.detail)
                     .foregroundStyle(LuneColor.inkMuted)
                     .lineLimit(1)
             }
@@ -236,43 +266,17 @@ struct AlbumListRow: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 14) {
-                AsyncArtwork(coverArtId: album.coverArtId, size: 120)
-                    .frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(album.name).font(LuneFont.bodyStrong).lineLimit(1)
-                    Text([album.artist, album.year.map(String.init), album.genre].compactMap { $0 }.joined(separator: " · "))
-                        .font(LuneFont.meta)
-                        .foregroundStyle(LuneColor.inkMuted)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 12)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(LuneColor.inkMuted)
+            LuneRowContent(
+                name: album.name,
+                detail: [album.artist, album.year.map(String.init), album.genre].compactMap { $0 }.joined(separator: " · ")
+            ) {
+                AsyncArtwork(coverArtId: album.coverArtId, size: 120, cornerRadius: 12)
+                    .frame(width: 40, height: 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
             }
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
         }
         .buttonStyle(RowButtonStyle())
         .drawerOpener(.album(album))
-    }
-}
-
-/// A full-width row that shows a neutral fill on hover.
-struct RowButtonStyle: ButtonStyle {
-    @State private var isHovered = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(LuneColor.ink)
-            .padding(.horizontal, 8)
-            .background(
-                RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous)
-                    .fill(configuration.isPressed ? LuneColor.fillStrong : (isHovered ? LuneColor.fill : .clear))
-            )
-            .luneButtonFocus()
-            .padding(.horizontal, -8)
-            .onHover { isHovered = $0 }
     }
 }

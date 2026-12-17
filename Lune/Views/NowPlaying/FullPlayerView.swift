@@ -57,36 +57,27 @@ struct FullPlayerView: View {
             if showControls {
                 VStack(spacing: 0) {
                     // Top bar: Back on the left, the view choices on the right.
-                    HStack(alignment: .center) {
-                        Button {
+                    HStack(alignment: .center, spacing: 12) {
+                        LuneBackButton(label: "Close full player") {
                             withAnimation(.easeInOut(duration: 0.25)) { isShowing = false }
-                        } label: {
-                            Label("Back", systemImage: "chevron.left")
                         }
-                        .buttonStyle(LunePlainButtonStyle())
                         .help("Back to the expanded player (Esc)")
 
                         Spacer()
 
-                        HStack(spacing: 12) {
-                            LuneSegmented(options: [("Artwork", false), ("Vinyl", true)],
-                                          selection: $useRecord.animation(.easeInOut(duration: 0.3)))
-                                .fixedSize()
-                                .accessibilityLabel("Artwork style")
-                            Button {
-                                withAnimation(.spring(duration: 0.35)) { showLyrics.toggle() }
-                            } label: {
-                                Label("Lyrics", systemImage: "quote.bubble")
-                                    .font(LuneFont.button)
-                                    .foregroundStyle(showLyrics ? LuneColor.onSelected : LuneColor.ink)
-                                    .padding(.horizontal, 12)
-                                    .frame(minHeight: 36)
-                                    .background(showLyrics ? LuneColor.selectedFill : LuneColor.fill,
-                                                in: RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous))
-                            }
-                            .buttonStyle(LuneBareButtonStyle())
-                            .accessibilityValue(showLyrics ? "Shown" : "Hidden")
+                        LuneSegmented(options: [("Artwork", false), ("Vinyl", true)],
+                                      selection: $useRecord.animation(.easeInOut(duration: 0.3)))
+                            .fixedSize()
+                            .accessibilityLabel("Artwork style")
+                        Button {
+                            withAnimation(.spring(duration: 0.35)) { showLyrics.toggle() }
+                        } label: {
+                            Image(systemName: "quote.bubble")
                         }
+                        .buttonStyle(LuneIconButtonStyle(size: 44, isActive: showLyrics))
+                        .accessibilityLabel("Lyrics")
+                        .accessibilityValue(showLyrics ? "Shown" : "Hidden")
+                        .help(showLyrics ? "Hide lyrics" : "Show lyrics")
                     }
                     .padding(.horizontal, 36)
                     .padding(.top, 28)
@@ -97,10 +88,11 @@ struct FullPlayerView: View {
                     VStack(spacing: 14) {
                         VStack(spacing: 6) {
                             Text(song?.title ?? "Not playing")
-                                .font(LuneFont.display)
+                                .font(LuneFont.largeTitle)
+                                .foregroundStyle(LuneColor.ink)
                                 .lineLimit(1)
                             Text(song.map { "\($0.artist) · \($0.album)" } ?? "")
-                                .font(LuneFont.title)
+                                .font(LuneFont.detail)
                                 .foregroundStyle(LuneColor.inkMuted)
                                 .lineLimit(1)
                         }
@@ -108,7 +100,7 @@ struct FullPlayerView: View {
                         SeekBar()
                             .frame(maxWidth: 900)
 
-                        HStack(spacing: 28) {
+                        HStack(spacing: 12) {
                             ShuffleButton()
                             SkipBackButton()
                             FullPlayerPlayPauseButton()
@@ -249,7 +241,7 @@ private struct LyricRow: View {
 
 // MARK: - Full player play button
 
-/// The full player's play button: white on the black stage, so it stays the brightest control.
+/// The full player's play button: a white circle with a #111 glyph on the dark stage, so it stays the brightest control.
 struct FullPlayerPlayPauseButton: View {
     @Environment(PlayerEngine.self) private var player
     @Environment(LibraryStore.self) private var library
@@ -267,12 +259,12 @@ struct FullPlayerPlayPauseButton: View {
         } label: {
             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(Color.black)
+                .foregroundStyle(Color(red: 17 / 255, green: 17 / 255, blue: 17 / 255))
                 .frame(width: 60, height: 60)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous))
-                .contentShape(Rectangle())
+                .background(Color.white, in: Circle())
+                .contentShape(Circle())
         }
-        .buttonStyle(LuneBareButtonStyle())
+        .buttonStyle(LuneBareButtonStyle(radius: 30))
         .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
     }
 }

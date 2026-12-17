@@ -12,10 +12,11 @@ struct MenuBarPlayerView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(player.currentSong?.title ?? "Not playing")
-                        .font(LuneFont.bodyStrong)
+                        .font(LuneFont.name)
+                        .foregroundStyle(LuneColor.ink)
                         .lineLimit(1)
                     Text(player.currentSong?.artist ?? "Choose a song in Lune")
-                        .font(LuneFont.meta)
+                        .font(LuneFont.detail)
                         .foregroundStyle(LuneColor.inkMuted)
                         .lineLimit(1)
                 }
@@ -23,10 +24,10 @@ struct MenuBarPlayerView: View {
 
             SeekBar()
 
-            HStack(spacing: 16) {
+            HStack(spacing: 8) {
                 Spacer()
                 SkipBackButton()
-                PlayPauseButton(size: 40)
+                PlayPauseButton(size: 48)
                 SkipForwardButton()
                 Spacer()
             }

@@ -12,23 +12,21 @@ struct PlaylistListView: View {
             } else {
                 ForEach(library.playlists) { playlist in
                     NavigationLink(value: playlist) {
-                        HStack(spacing: 10) {
+                        LuneRowContent(name: playlist.name,
+                                       detail: playlist.songCount == 1 ? "1 song" : "\(playlist.songCount) songs") {
                             if let coverArtId = playlist.coverArtId {
-                                AsyncArtwork(coverArtId: coverArtId, size: 80, cornerRadius: 6)
-                                    .frame(width: 36, height: 36)
+                                AsyncArtwork(coverArtId: coverArtId, size: 80, cornerRadius: 12)
+                                    .frame(width: 40, height: 40)
                             } else {
-                                CompositePlaylistArt(songs: playlist.songs)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(playlist.name)
-                                Text("\(playlist.songCount) songs")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                CompositePlaylistArt(songs: playlist.songs, size: 40)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }
                         }
-                        .padding(.vertical, 2)
                         .id(playlist.id)
                     }
+                    .buttonStyle(RowButtonStyle())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
                 .onDelete { offsets in
                     Task {
@@ -91,20 +89,22 @@ struct PlaylistDetailView: View {
             if let playlist {
                 loaded(playlist)
             } else if loadFailed {
-                LibraryPage(title: name) {
-                    EmptyView()
-                } content: {
+                // The drawer supplies the top bar, so the page is just the message.
+                ScrollView {
                     LuneMessageView(
                         title: "Couldn't load this playlist",
                         message: "Lune couldn't reach your server. Check your connection, then try again.",
                         systemImage: "exclamationmark.triangle",
-                        actionTitle: "Try again") { loadFailed = false }
+                        actionTitle: "Try again", actionIsPrimary: true) { loadFailed = false }
                 }
             } else {
-                LibraryPage(title: name, subtitle: "Loading") {
-                    EmptyView()
-                } content: {
-                    SkeletonRows(count: 10)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: LuneMetric.groupSpacing) {
+                        LunePageHeader(title: name, subtitle: "Loading")
+                        SkeletonRows(count: 10)
+                    }
+                    .padding(.horizontal, LuneMetric.pagePadding)
+                    .padding(.bottom, 24)
                 }
             }
         }
@@ -134,25 +134,25 @@ struct PlaylistDetailView: View {
                 HStack(alignment: .bottom, spacing: 24) {
                     Group {
                         if let coverArtId = playlist.coverArtId {
-                            AsyncArtwork(coverArtId: coverArtId, size: 400)
+                            AsyncArtwork(coverArtId: coverArtId, size: 400, cornerRadius: 22)
                         } else {
                             CoverMosaic(coverArtIds: playlist.songs.map(\.coverArtId))
+                                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         }
                     }
-                    .frame(width: 160, height: 160)
+                    .frame(width: 200, height: 200)
                     .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: 14) {
                         LunePageHeader(title: playlist.name,
                                        subtitle: "\(playlist.songCount == 1 ? "1 song" : "\(playlist.songCount) songs") · \(minutes) min")
-                        HStack(spacing: 18) {
+                        HStack(spacing: 16) {
                             Button {
                                 player.play(songs: songs, startingAt: 0)
                             } label: {
                                 Label("Play", systemImage: "play.fill")
                             }
                             .buttonStyle(LunePrimaryButtonStyle(fullWidth: false))
-                            .frame(width: 160)
                             .disabled(songs.isEmpty)
 
                             Button {
@@ -162,27 +162,25 @@ struct PlaylistDetailView: View {
                             }
                             .buttonStyle(LunePlainButtonStyle())
                             .disabled(songs.isEmpty)
-                            .fixedSize()
-
-                            Spacer()
-
-                            Menu {
-                                Button { sortOrder = nil } label: { sortMenuLabel("Playlist order", selected: sortOrder == nil) }
-                                Divider()
-                                ForEach(SongSortOrder.allCases, id: \.self) { order in
-                                    Button { sortOrder = order } label: { sortMenuLabel(order.rawValue, selected: sortOrder == order) }
-                                }
-                            } label: {
-                                LuneMenuLabel(title: "Sort: \(sortOrder?.rawValue ?? "Playlist order")")
-                            }
-                            .menuStyle(.borderlessButton)
-                            .menuIndicator(.hidden)
-                            .fixedSize()
                         }
                     }
                 }
 
-                LazyVStack(spacing: 0) {
+                HStack {
+                    Menu {
+                        Button { sortOrder = nil } label: { sortMenuLabel("Playlist order", selected: sortOrder == nil) }
+                        Divider()
+                        ForEach(SongSortOrder.allCases, id: \.self) { order in
+                            Button { sortOrder = order } label: { sortMenuLabel(order.rawValue, selected: sortOrder == order) }
+                        }
+                    } label: {
+                        LuneMenuLabel(title: "Sort: \(sortOrder?.rawValue ?? "Playlist order")")
+                    }
+                    .luneMenuControl()
+                    Spacer()
+                }
+
+                LazyVStack(spacing: 4) {
                     // Keyed by position: a playlist may contain the same song more than once.
                     ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                         SongRow(song: song, showAlbum: true, collection: songs, number: index + 1, position: index)
@@ -193,6 +191,5 @@ struct PlaylistDetailView: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
         }
-        .background(LuneColor.ground)
     }
 }

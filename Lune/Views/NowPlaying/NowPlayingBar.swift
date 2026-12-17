@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct NowPlayingBar: View {
@@ -16,7 +17,7 @@ struct NowPlayingBar: View {
     }
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             // Left: artwork + track info
             Button {
                 guard player.currentSong != nil else { return }
@@ -24,19 +25,19 @@ struct NowPlayingBar: View {
             } label: {
                 HStack(spacing: 12) {
                     AsyncArtwork(coverArtId: player.currentSong?.coverArtId, size: 120)
-                        .frame(width: 48, height: 48)
-                    VStack(alignment: .leading, spacing: 3) {
+                        .frame(width: 52, height: 52)
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(player.currentSong?.title ?? "Not playing")
-                            .font(LuneFont.bodyStrong)
+                            .font(LuneFont.name)
                             .foregroundStyle(LuneColor.ink)
                             .lineLimit(1)
                         Text(lyricsSnippet ?? secondLine)
-                            .font(LuneFont.meta)
+                            .font(LuneFont.detail)
                             .foregroundStyle(LuneColor.inkMuted)
-                            .lineLimit(2)
+                            .lineLimit(1)
                             .animation(.easeInOut(duration: 0.3), value: lyricsSnippet)
                     }
-                    .frame(width: 190, alignment: .leading)
+                    .frame(minWidth: 150, maxWidth: 220, alignment: .leading)
                 }
                 .contentShape(Rectangle())
             }
@@ -44,10 +45,11 @@ struct NowPlayingBar: View {
             .disabled(player.currentSong == nil)
             .accessibilityLabel(player.currentSong.map { "Now playing: \($0.title) by \($0.artist)" } ?? "Not playing")
             .accessibilityHint(player.currentSong == nil ? "" : "Opens the expanded player")
+            .layoutPriority(0)
 
             // Center: controls + seek
-            VStack(spacing: 6) {
-                HStack(spacing: 14) {
+            VStack(spacing: 2) {
+                HStack(spacing: 0) {
                     ShuffleButton()
                     SkipBackButton()
                     PlayPauseButton()
@@ -57,48 +59,17 @@ struct NowPlayingBar: View {
                 SeekBar().frame(maxWidth: 360)
             }
             .frame(maxWidth: .infinity)
+            .layoutPriority(1)
 
-            // Right: volume + heart + queue + pip + expanded
-            HStack(spacing: 6) {
-                VolumeSlider().frame(width: 130)
-
-                if let song = player.currentSong {
-                    HeartButton(song: song)
-                        .id(song.id)
-                        .frame(width: 28, height: 28)
-                }
-
-                Button { showQueue.toggle() } label: {
-                    Image(systemName: "list.bullet")
-                }
-                .buttonStyle(LuneIconButtonStyle(isActive: showQueue))
-                .keyboardShortcut("u", modifiers: .command)
-                .help("Queue")
-                .accessibilityLabel("Queue")
-
-                Button {
-                    let hidesMain = UserDefaults.standard.bool(forKey: "pipHidesMainWindow")
-                    PiPWindowController.shared.open(hidingMainWindow: hidesMain)
-                } label: {
-                    Image(systemName: "pip.enter")
-                }
-                .buttonStyle(LuneIconButtonStyle())
-                .help("Picture in Picture")
-                .accessibilityLabel("Picture in Picture")
-
-                Button {
-                    withAnimation(.easeOut(duration: 0.3)) { showNowPlaying = true }
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                }
-                .buttonStyle(LuneIconButtonStyle())
-                .disabled(player.currentSong == nil)
-                .help("Expanded Player")
-                .accessibilityLabel("Expanded player")
+            // Right: volume + heart + queue + pip + expanded. The volume gives way first.
+            ViewThatFits(in: .horizontal) {
+                rightControls(showsVolume: true)
+                rightControls(showsVolume: false)
             }
+            .layoutPriority(2)
         }
         .padding(.horizontal, 14)
-        .frame(height: 76)
+        .frame(height: 88)
         .background(LuneColor.fill, in: RoundedRectangle(cornerRadius: LuneMetric.radiusPanel, style: .continuous))
         .sheet(isPresented: $showQueue) { QueueView().luneWindowStyle() }
         #if DEBUG
@@ -110,9 +81,138 @@ struct NowPlayingBar: View {
         }
         #endif
     }
+
+    private func rightControls(showsVolume: Bool) -> some View {
+        HStack(spacing: 0) {
+            if showsVolume {
+                VolumeSlider().frame(width: 110).padding(.trailing, 8)
+            }
+
+            if let song = player.currentSong {
+                HeartButton(song: song)
+                    .id(song.id)
+                    .frame(width: 44, height: 44)
+            }
+
+            Button { showQueue.toggle() } label: {
+                Image(systemName: "list.bullet")
+            }
+            .buttonStyle(LuneIconButtonStyle(size: 44, isActive: showQueue))
+            .keyboardShortcut("u", modifiers: .command)
+            .help("Queue")
+            .accessibilityLabel("Queue")
+
+            Button {
+                let hidesMain = UserDefaults.standard.bool(forKey: "pipHidesMainWindow")
+                PiPWindowController.shared.open(hidingMainWindow: hidesMain)
+            } label: {
+                Image(systemName: "pip.enter")
+            }
+            .buttonStyle(LuneIconButtonStyle(size: 44))
+            .help("Picture in Picture")
+            .accessibilityLabel("Picture in Picture")
+
+            Button {
+                withAnimation(.easeOut(duration: 0.3)) { showNowPlaying = true }
+            } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+            }
+            .buttonStyle(LuneIconButtonStyle(size: 44))
+            .disabled(player.currentSong == nil)
+            .help("Expanded Player")
+            .accessibilityLabel("Expanded player")
+        }
+    }
 }
 
 // MARK: - Shared controls
+
+/// A media slider drawn from the tokens: `fillStrong` track, `ink` played part and thumb. No
+/// accent here (the accent is for loading progress). Drag, click, arrow keys and the
+/// accessibility adjust actions all work.
+struct LuneMediaSlider: View {
+    /// What VoiceOver reads as the value; a percentage when nil.
+    var valueDescription: String? = nil
+    @Binding var value: Double
+    var range: ClosedRange<Double> = 0...1
+    var onEditingChanged: (Bool) -> Void = { _ in }
+    @Environment(\.isEnabled) private var isEnabled
+    @FocusState private var isFocused: Bool
+    @Environment(\.showsFocusSpecimen) private var specimen
+    @State private var isDragging = false
+
+    private let trackHeight: CGFloat = 4
+    private let thumb: CGFloat = 12
+
+    private var fraction: Double {
+        let span = range.upperBound - range.lowerBound
+        guard span > 0 else { return 0 }
+        return min(max((value - range.lowerBound) / span, 0), 1)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = geo.size.width
+            let x = fraction * width
+            ZStack(alignment: .leading) {
+                Capsule().fill(LuneColor.fillStrong).frame(height: trackHeight)
+                Capsule().fill(LuneColor.ink).frame(width: max(x, 0), height: trackHeight)
+                Circle().fill(LuneColor.ink)
+                    .frame(width: thumb, height: thumb)
+                    .offset(x: min(max(x - thumb / 2, 0), max(width - thumb, 0)))
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { drag in
+                        if !isDragging {
+                            isDragging = true
+                            onEditingChanged(true)
+                        }
+                        set(fraction: width > 0 ? drag.location.x / width : 0)
+                    }
+                    .onEnded { _ in
+                        isDragging = false
+                        onEditingChanged(false)
+                    }
+            )
+        }
+        .frame(height: 24)
+        .opacity(isEnabled ? 1 : 0.4)
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        // A click also focuses the slider; the ring is for keyboard navigation only (1f.0).
+        .overlay { LuneFocusRing(radius: 6, isFocused: (isFocused && NSApp.isFullKeyboardAccessEnabled) || specimen) }
+        .onMoveCommand { direction in
+            switch direction {
+            case .left, .down: nudge(-1)
+            case .right, .up: nudge(1)
+            default: break
+            }
+        }
+        .accessibilityElement()
+        .accessibilityValue(valueDescription.map { Text($0) } ?? Text(Int((fraction * 100).rounded()), format: .percent.scale(1)))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: nudge(1)
+            case .decrement: nudge(-1)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func set(fraction: Double) {
+        let f = min(max(fraction, 0), 1)
+        value = range.lowerBound + f * (range.upperBound - range.lowerBound)
+    }
+
+    private func nudge(_ steps: Double) {
+        let span = range.upperBound - range.lowerBound
+        value = min(max(value + steps * span / 20, range.lowerBound), range.upperBound)
+    }
+}
 
 struct SeekBar: View {
     @Environment(PlayerEngine.self) private var player
@@ -126,13 +226,14 @@ struct SeekBar: View {
             let position = isDragging ? dragValue : player.livePosition()
             HStack(spacing: 8) {
                 Text(format(position))
-                    .font(LuneFont.meta).foregroundStyle(LuneColor.inkMuted)
-                    .monospacedDigit().frame(width: 38, alignment: .trailing)
+                    .font(LuneFont.detail).foregroundStyle(LuneColor.inkMuted)
+                    .monospacedDigit().frame(width: 40, alignment: .trailing)
 
                 // One binding for the whole gesture. Swapping bindings when the drag
                 // starts (or re-creating one every TimelineView frame) makes the slider
                 // lose the drag, so the thumb snaps back to the playback position.
-                Slider(
+                LuneMediaSlider(
+                    valueDescription: "\(format(position)) of \(format(player.duration))",
                     value: Binding(
                         get: { isDragging ? dragValue : position },
                         set: { newValue in
@@ -141,19 +242,17 @@ struct SeekBar: View {
                             if !isDragging { player.seek(to: newValue) }
                         }
                     ),
-                    in: 0...(max(player.duration, 1))
+                    range: 0...(max(player.duration, 1))
                 ) { editing in
                     if editing { dragValue = player.livePosition() }
                     isDragging = editing
                     if !editing { player.seek(to: dragValue) }
                 }
-                .controlSize(.small)
                 .accessibilityLabel("Position")
-                .accessibilityValue("\(format(position)) of \(format(player.duration))")
 
                 Text(format(player.duration))
-                    .font(LuneFont.meta).foregroundStyle(LuneColor.inkMuted)
-                    .monospacedDigit().frame(width: 38, alignment: .leading)
+                    .font(LuneFont.detail).foregroundStyle(LuneColor.inkMuted)
+                    .monospacedDigit().frame(width: 40, alignment: .leading)
             }
         }
     }
@@ -171,13 +270,25 @@ struct VolumeSlider: View {
         HStack(spacing: 6) {
             Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(LuneColor.inkMuted)
                 .accessibilityHidden(true)
-            Slider(value: Binding(
+            LuneMediaSlider(value: Binding(
                 get: { Double(player.volume) },
                 set: { player.volume = Float($0) }
-            ), in: 0...1)
-            .controlSize(.small)
+            ), range: 0...1)
             .accessibilityLabel("Volume")
             Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).foregroundStyle(LuneColor.inkMuted)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The small accent dot under a transport icon that is switched on (shuffle, repeat).
+private struct OnDot: ViewModifier {
+    let isOn: Bool
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) {
+            Circle().fill(LuneColor.accent).frame(width: 5, height: 5)
+                .padding(.bottom, 5)
+                .opacity(isOn ? 1 : 0)
                 .accessibilityHidden(true)
         }
     }
@@ -193,7 +304,8 @@ struct ShuffleButton: View {
         } label: {
             Image(systemName: "shuffle")
         }
-        .buttonStyle(LuneIconButtonStyle(isActive: player.isShuffling))
+        .buttonStyle(LuneIconButtonStyle(size: 44))
+        .modifier(OnDot(isOn: player.isShuffling))
         .help("Shuffle")
         .accessibilityLabel("Shuffle")
         .accessibilityValue(player.isShuffling ? "On" : "Off")
@@ -213,7 +325,8 @@ struct RepeatButton: View {
         } label: {
             Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
         }
-        .buttonStyle(LuneIconButtonStyle(isActive: player.repeatMode != .none))
+        .buttonStyle(LuneIconButtonStyle(size: 44))
+        .modifier(OnDot(isOn: player.repeatMode != .none))
         .help("Repeat")
         .accessibilityLabel("Repeat")
         .accessibilityValue(repeatDescription)
@@ -229,21 +342,22 @@ struct RepeatButton: View {
 }
 
 struct SkipBackButton: View {
+    var size: CGFloat = 44
     @Environment(PlayerEngine.self) private var player
 
     var body: some View {
         Button { player.skipBackward() } label: {
             Image(systemName: "backward.fill")
         }
-        .buttonStyle(LuneIconButtonStyle())
+        .buttonStyle(LuneIconButtonStyle(size: size))
         .disabled(player.currentSong == nil)
         .accessibilityLabel("Previous")
     }
 }
 
-/// Play and pause: the filled square in the middle of the transport.
+/// Play and pause: the one filled control on a player, a circle in `primaryFill`.
 struct PlayPauseButton: View {
-    var size: CGFloat = 40
+    var size: CGFloat = 44
     @Environment(PlayerEngine.self) private var player
     @Environment(LibraryStore.self) private var library
 
@@ -262,27 +376,24 @@ struct PlayPauseButton: View {
                 .font(.system(size: size * 0.4, weight: .semibold))
                 .foregroundStyle(LuneColor.onPrimary)
                 .frame(width: size, height: size)
-                .background(LuneColor.primaryFill, in: RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: LuneMetric.radiusControl, style: .continuous)
-                        .strokeBorder(LuneColor.ink.opacity(0.25), lineWidth: 1)
-                }
-                .contentShape(Rectangle())
+                .background(LuneColor.primaryFill, in: Circle())
+                .contentShape(Circle())
         }
-        .buttonStyle(LuneBareButtonStyle())
+        .buttonStyle(LuneBareButtonStyle(radius: size / 2))
         .keyboardShortcut(" ", modifiers: [])
         .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
     }
 }
 
 struct SkipForwardButton: View {
+    var size: CGFloat = 44
     @Environment(PlayerEngine.self) private var player
 
     var body: some View {
         Button { player.skipForward() } label: {
             Image(systemName: "forward.fill")
         }
-        .buttonStyle(LuneIconButtonStyle())
+        .buttonStyle(LuneIconButtonStyle(size: size))
         .disabled(player.currentSong == nil)
         .accessibilityLabel("Next")
     }

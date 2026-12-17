@@ -27,7 +27,7 @@ struct HeartButton: View {
                 .contentTransition(.symbolEffect(.replace.downUp))
                 .font(.system(size: 13, weight: .medium))
         }
-        .buttonStyle(LuneBareButtonStyle())
+        .buttonStyle(LuneIconButtonStyle(size: 32))
         .accessibilityLabel(isStarred ? "Remove from Favorites" : "Add to Favorites")
         // Only sync external changes when we're not mid-animation
         .onChange(of: initiallyStarred) { _, new in

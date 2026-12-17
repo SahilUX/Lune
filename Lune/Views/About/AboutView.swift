@@ -1,19 +1,36 @@
 import AppKit
 import SwiftUI
 
-/// Identifier of the About Lune window scene declared in `LuneApp`.
-enum AboutWindow {
-    static let id = "about"
-}
-
-/// Replaces the standard About item in the Lune app menu with the About Lune window.
+/// The Lune menu's About Lune and Settings items. Both are pages in the main window (design.md
+/// 1f.2: Settings and About sit at the bottom of the sidebar), so they bring that window forward
+/// and select the page.
 struct AboutCommands: Commands {
     @Environment(\.openWindow) private var openWindow
+    let library: LibraryStore
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
-            Button("About Lune") { openWindow(id: AboutWindow.id) }
+            Button("About Lune") { show(.about) }
         }
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { show(.settings) }
+                .keyboardShortcut(",", modifiers: .command)
+                // Before a server is set up the connect screen is the settings.
+                .disabled(library.serverConfig == nil)
+        }
+    }
+
+    @MainActor
+    private func show(_ item: SidebarItem) {
+        AppRouter.shared.reveal(item)
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        if let window = MainWindow.shared.window, window.isVisible || window.isMiniaturized {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            openWindow(id: MainWindow.sceneID)
+        }
+        NSApp.activate(ignoringOtherApps: true)
     }
 }
 
@@ -26,7 +43,12 @@ private enum AboutLink {
     static let archivo = URL(string: "https://openfontlicense.org")!
 }
 
+/// 1f.15, the standard About screen: the icon tile at 96 and the name as the large title, the
+/// version, one sentence, then the rows in the standard order.
 struct AboutView: View {
+    /// Set when About is shown over the connect screen, which has no sidebar: Back returns.
+    var onBack: (() -> Void)? = nil
+    @Environment(\.openURL) private var openURL
     @State private var showsLicences = false
 
     private var version: String {
@@ -38,108 +60,139 @@ struct AboutView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Group {
-                if showsLicences {
-                    licences
-                } else {
-                    about
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        VStack(spacing: 0) {
+            LuneTopBar(back: onBack)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    LuneAppIconTile(size: 96)
+                        .padding(.bottom, 16)
+                    Text("Lune")
+                        .font(LuneFont.largeTitle)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Version \(version) (\(build))")
+                        .font(LuneFont.detail)
+                        .foregroundStyle(LuneColor.inkMuted)
+                        .padding(.top, 8)
+                        .accessibilityLabel("Version \(version), build \(build)")
+                    Text("A Mac music player for Navidrome and Subsonic servers, with Last.fm scrobbling.")
+                        .font(LuneFont.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 16)
 
-            Button("Close") { closeWindow() }
-                .buttonStyle(LunePrimaryButtonStyle(fullWidth: true))
-                .keyboardShortcut(.cancelAction)
-                .accessibilityLabel("Close About Lune")
+                    VStack(spacing: 4) {
+                        linkRow("Made by Sahil Saleem", url: AboutLink.creator, hint: "Opens sahilsaleem.com in your browser")
+                        linkRow("Privacy policy", url: AboutLink.privacy, hint: "Opens the privacy policy in your browser")
+                        Button { openURL(AboutLink.feedback) } label: {
+                            LuneRowContent(name: "Send feedback", detail: "support@sahilsaleem.com", accessory: .external)
+                        }
+                        .buttonStyle(RowButtonStyle())
+                        .accessibilityHint("Opens an email to support")
+                        Button { showsLicences = true } label: {
+                            LuneRowContent(name: "Open-source licences")
+                        }
+                        .buttonStyle(RowButtonStyle())
+                        Button { openURL(AboutLink.github) } label: {
+                            LuneRowContent(name: "GitHub", accessory: .external) {
+                                GitHubMark()
+                            }
+                        }
+                        .buttonStyle(RowButtonStyle())
+                        .accessibilityLabel("Lune on GitHub")
+                        .accessibilityHint("Opens GitHub in your browser")
+                    }
+                    .padding(.top, 24)
+                }
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding(.horizontal, LuneMetric.pagePadding)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
-        .padding(28)
-        .frame(width: 440, height: 480)
         .background(LuneColor.ground)
+        .sheet(isPresented: $showsLicences) { LicencesSheet() }
         #if DEBUG
         .onAppear { showsLicences = SnapshotState.current == .licences }
         #endif
     }
 
-    private var about: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 16) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: 64, height: 64)
-                    .accessibilityHidden(true)
-                Text("Lune")
-                    .font(LuneFont.display)
-            }
-            .accessibilityElement(children: .combine)
-
-            Text("Version \(version) · Build \(build)")
-                .font(LuneFont.meta)
-                .foregroundStyle(LuneColor.inkMuted)
-                .accessibilityLabel("Version \(version), build \(build)")
-
-            Text("A macOS music player for Navidrome and Subsonic servers, with Last.fm scrobbling.")
-                .font(LuneFont.body)
-                .fixedSize(horizontal: false, vertical: true)
-
-            VStack(alignment: .leading, spacing: 12) {
-                aboutLink("Made by Sahil Saleem", destination: AboutLink.creator, hint: "Opens sahilsaleem.com in your browser")
-                aboutLink("Privacy policy", destination: AboutLink.privacy, hint: "Opens the privacy policy in your browser")
-                aboutLink("Send feedback", destination: AboutLink.feedback, hint: "Opens an email to support")
-                Button("Open-source licences") { showsLicences = true }
-                    .buttonStyle(LuneBareButtonStyle())
-                    .font(LuneFont.body)
-                    .underline()
-                aboutLink("GitHub ↗", destination: AboutLink.github, label: "Lune on GitHub", hint: "Opens GitHub in your browser")
-            }
-            .padding(.top, 6)
+    private func linkRow(_ title: String, url: URL, hint: String) -> some View {
+        Button { openURL(url) } label: {
+            LuneRowContent(name: title, accessory: .external)
         }
+        .buttonStyle(RowButtonStyle())
+        .accessibilityHint(hint)
     }
+}
 
-    private var licences: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Button {
-                showsLicences = false
-            } label: {
-                Label("Back", systemImage: "chevron.left")
+/// The GitHub mark, drawn from its SVG as a template so it takes the ink colour.
+private struct GitHubMark: View {
+    private static let image: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "GitHubMark", withExtension: "svg"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        image.isTemplate = true
+        return image
+    }()
+
+    var body: some View {
+        Group {
+            if let image = Self.image {
+                Image(nsImage: image).resizable().interpolation(.high)
+                    .frame(width: 20, height: 20)
+            } else {
+                Image(systemName: "chevron.left.forwardslash.chevron.right")
             }
-            .buttonStyle(LunePlainButtonStyle())
-            .accessibilityLabel("Back to About Lune")
-
-            Text("Open-source licences")
-                .font(LuneFont.heading)
-                .accessibilityAddTraits(.isHeader)
-
-            Text("Lune is free software, licensed under the GNU General Public License, version 3. You may use, study, change and share it, and anything you distribute that includes it must stay under the same licence with its source.")
-                .font(LuneFont.body)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Text("Lune comes with no warranty, to the extent permitted by law.")
-                .font(LuneFont.body)
-                .foregroundStyle(LuneColor.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-
-            aboutLink("Lune licence ↗", destination: AboutLink.licence, label: "Lune licence on GitHub", hint: "Opens the full licence text in your browser")
-
-            Text("Lune has no third-party code dependencies. It bundles the Archivo typeface by the Archivo Project Authors (Omnibus-Type), used under the SIL Open Font License 1.1.")
-                .font(LuneFont.body)
-                .foregroundStyle(LuneColor.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-
-            aboutLink("SIL Open Font License ↗", destination: AboutLink.archivo, label: "SIL Open Font License", hint: "Opens the font licence in your browser")
         }
+        .foregroundStyle(LuneColor.ink)
+        .frame(width: 40, height: 40)
+        .background(LuneColor.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityHidden(true)
     }
+}
 
-    private func aboutLink(_ title: String, destination: URL, label: String? = nil, hint: String) -> some View {
-        Link(title, destination: destination)
-            .font(LuneFont.body)
-            .underline()
-            .foregroundStyle(LuneColor.ink)
-            .accessibilityLabel(label ?? title)
-            .accessibilityHint(hint)
-    }
+/// Every licence Lune ships under or with, in a sheet (1f.15).
+private struct LicencesSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
-    private func closeWindow() {
-        NSApp.keyWindow?.performClose(nil)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Open-source licences")
+                        .font(LuneFont.sheetTitle)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, 12)
+                    Text("Lune is free software under the GNU General Public License, version 3. You may use, study, change and share it, and anything you distribute that includes it must stay under the same licence with its source. It comes with no warranty, to the extent permitted by law.")
+                        .font(LuneFont.body)
+                        .foregroundStyle(LuneColor.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    VStack(spacing: 4) {
+                        Button { openURL(AboutLink.licence) } label: {
+                            LuneRowContent(name: "Lune", detail: "GNU General Public License 3.0", accessory: .external)
+                        }
+                        .buttonStyle(RowButtonStyle())
+                        .accessibilityHint("Opens the full licence text in your browser")
+                        Button { openURL(AboutLink.archivo) } label: {
+                            LuneRowContent(name: "Archivo typeface", detail: "SIL Open Font License 1.1 · Omnibus-Type",
+                                           accessory: .external)
+                        }
+                        .buttonStyle(RowButtonStyle())
+                        .accessibilityHint("Opens the font licence in your browser")
+                    }
+                    .padding(.top, 16)
+                }
+                .padding(24)
+            }
+            LuneFooter(background: LuneColor.raised) {
+                Button("Done") { dismiss() }
+                    .buttonStyle(LunePrimaryButtonStyle())
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .frame(width: 460, height: 460)
+        .background(LuneColor.raised)
+        .luneWindowStyle()
     }
 }

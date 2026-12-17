@@ -20,30 +20,22 @@ struct LuneApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: MainWindow.sceneID) {
             ContentView()
                 .environment(playerEngine)
                 .environment(libraryStore)
                 .modifier(SnapshotHostModifier())
         }
         .defaultSize(width: 1100, height: 720)
+        // Lune draws its own sidebar and top bar (design.md 1f.2, 1f.3); the window buttons sit
+        // over the top of the sidebar.
+        .windowStyle(.hiddenTitleBar)
         .commands {
-            AboutCommands()
-            SidebarCommands()
+            AboutCommands(library: libraryStore)
+            // One window: the sidebar selection is shared app state.
+            CommandGroup(replacing: .newItem) {}
             SearchCommands()
             PlaybackCommands()
-        }
-
-        Window("About Lune", id: AboutWindow.id) {
-            AboutView()
-                .luneWindowStyle()
-        }
-        .windowResizability(.contentSize)
-
-        Settings {
-            SettingsView()
-                .environment(libraryStore)
-                .luneWindowStyle()
         }
 
         MenuBarExtra("Lune", systemImage: "music.note") {

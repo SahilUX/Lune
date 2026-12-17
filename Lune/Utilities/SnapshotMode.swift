@@ -42,7 +42,7 @@ enum SnapshotMode {
 // MARK: - Scenarios
 
 enum SnapshotWindow {
-    case main, settings, about, menuBar, pip
+    case main, menuBar, pip
 }
 
 enum SnapshotScenario: String, CaseIterable, Sendable {
@@ -79,8 +79,10 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
     case connectError = "connect-error"
     case certificate
     case certificateChanged = "certificate-changed"
+    case settings
     case server
     case serverOK = "server-ok"
+    case certificatePage = "certificate-page"
     case playback
     case cache
     case cacheCleared = "cache-cleared"
@@ -132,7 +134,9 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
         case .connectError: "Connection error"
         case .certificate: "Certificate trust"
         case .certificateChanged: "Certificate changed"
+        case .settings: "Settings"
         case .server: "Settings: Server"
+        case .certificatePage: "Settings: Pinned certificate"
         case .serverOK: "Settings: Server, connection tested"
         case .playback: "Settings: Playback"
         case .cache: "Settings: Cache"
@@ -154,9 +158,6 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
 
     var window: SnapshotWindow {
         switch self {
-        case .server, .serverOK, .playback, .cache, .cacheCleared, .lastfmAccount, .lastfmAuthorize, .lastfmError, .lastfmConnected:
-            .settings
-        case .about, .licences: .about
         case .menu: .menuBar
         case .pip: .pip
         default: .main
@@ -172,6 +173,9 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
         case .playlist, .playlistAlbum, .playlistError: .playlist(SnapshotFixtures.playlists[0].id)
         case .search, .searchEmpty, .searchNone: .search
         case .stats, .statsTracks, .statsArtists, .statsAlbums, .statsEmpty, .statsError: .lastFMStats
+        case .settings, .server, .serverOK, .playback, .cache, .cacheCleared,
+             .lastfmAccount, .lastfmAuthorize, .lastfmError, .lastfmConnected, .certificatePage: .settings
+        case .about, .licences: .about
         default: .albums
         }
     }
@@ -219,13 +223,15 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
         }
     }
 
-    /// Settings tab index: Server, Playback, Cache, Last.fm.
-    var settingsTab: Int {
+    /// The Settings page a scenario opens; nil is the list of sections.
+    var settingsPage: SettingsPage? {
         switch self {
-        case .playback: 1
-        case .cache, .cacheCleared: 2
-        case .lastfmAccount, .lastfmAuthorize, .lastfmError, .lastfmConnected: 3
-        default: 0
+        case .server, .serverOK: .server
+        case .playback: .playback
+        case .cache, .cacheCleared: .cache
+        case .lastfmAccount, .lastfmAuthorize, .lastfmError, .lastfmConnected: .lastfm
+        case .certificatePage: .certificate(SnapshotFixtures.certificate.host)
+        default: nil
         }
     }
 
@@ -467,20 +473,6 @@ final class SnapshotDriver {
                 case .main:
                     try? await Task.sleep(for: .milliseconds(1500))
                     if let window = MainWindow.shared.window { save(captureWithSheets(window), to: file) }
-                case .settings:
-                    openSettings()
-                    try? await Task.sleep(for: .milliseconds(1500))
-                    if let window = settingsWindow() {
-                        save(captureWithSheets(window), to: file)
-                        window.close()
-                    }
-                case .about:
-                    openWindow(id: AboutWindow.id)
-                    try? await Task.sleep(for: .milliseconds(1200))
-                    if let window = NSApp.windows.first(where: { $0.title == "About Lune" && $0.isVisible }) {
-                        save(captureWithSheets(window), to: file)
-                        window.close()
-                    }
                 case .menuBar, .pip:
                     let panel = panelWindow(for: scenario)
                     try? await Task.sleep(for: .milliseconds(1200))
@@ -491,7 +483,8 @@ final class SnapshotDriver {
         }
         writeMenus(to: output.appendingPathComponent("menus.txt"))
         try? FileManager.default.removeItem(at: SnapshotMode.scratchDirectory)
-        NSApp.terminate(nil)
+        // A sheet left open (the licences sheet is last) makes terminate wait forever.
+        exit(0)
     }
 
     /// The menu bar can't be captured as an image (it isn't part of any window this process
@@ -541,7 +534,7 @@ final class SnapshotDriver {
             "cacheSizeGB": 5, "menuBarEnabled": true, "pipHidesMainWindow": false, "lastfmEnabled": false,
         ]
         switch scenario {
-        case .lastfmConnected, .stats, .statsTracks, .statsArtists, .statsAlbums, .statsEmpty, .statsError:
+        case .lastfmConnected, .settings, .stats, .statsTracks, .statsArtists, .statsAlbums, .statsEmpty, .statsError:
             argumentDefaults["lastfmUsername"] = "demo-listener"
             argumentDefaults["lastfmEnabled"] = true
         default:
@@ -571,13 +564,6 @@ final class SnapshotDriver {
         try? await Task.sleep(for: .milliseconds(200))
         if let window = MainWindow.shared.window {
             window.setContentSize(NSSize(width: 1100, height: 720))
-        }
-    }
-
-    private func settingsWindow() -> NSWindow? {
-        NSApp.windows.first { window in
-            window.isVisible && window !== MainWindow.shared.window && window.title != "About Lune"
-                && window.styleMask.contains(.titled) && !(window is NSPanel)
         }
     }
 
@@ -630,60 +616,12 @@ final class SnapshotDriver {
         for sub in view.subviews { dump(sub, depth: depth + 1) }
     }
 
-    /// `cacheDisplay` draws a Liquid Glass pane as an empty plate, so the sidebar's own
-    /// SwiftUI view is rendered again in a plain window of the same size and drawn in its place.
-    private func drawingSidebar(of root: NSView, over base: NSBitmapImageRep) -> NSBitmapImageRep {
-        func sidebarHost(in view: NSView) -> NSView? {
-            let name = String(describing: type(of: view))
-            if name.hasPrefix("NSHostingView"), name.contains("Sidebar") { return view }
-            for sub in view.subviews { if let found = sidebarHost(in: sub) { return found } }
-            return nil
-        }
-        guard let host = sidebarHost(in: root), !host.isHiddenOrHasHiddenAncestor,
-              let scenario = SnapshotState.shared.scenario, !scenario.coversWindow else { return base }
-        var rect = host.convert(host.bounds, to: root)
-        if root.isFlipped { rect.origin.y = root.bounds.height - rect.maxY }
-        // A sidebar host taller than the window would be drawn shifted, so keep it inside the window.
-        rect = rect.intersection(root.bounds)
-
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: rect.size), styleMask: [.borderless],
-                              backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = NSApp.appearance
-        let isDark = NSApp.appearance?.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let view = NSHostingView(rootView: SidebarView(selection: .constant(scenario.sidebarItem))
-            .environment(PlayerEngine.shared)
-            .environment(LibraryStore.shared)
-            .luneWindowStyle()
-            // This borderless window doesn't pass its appearance to SwiftUI in time.
-            .environment(\.colorScheme, isDark ? .dark : .light)
-            .frame(width: rect.width, height: rect.height)
-            .background(Color(nsColor: .windowBackgroundColor)))
-        window.contentView = view
-        window.setFrameOrigin(NSPoint(x: 40, y: 40))
-        window.orderFront(nil)
-        view.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        let rep = capture(view)
-        window.orderOut(nil)
-        guard let rep else { return base }
-
-        let size = root.bounds.size
-        let image = NSImage(size: size)
-        image.lockFocus()
-        base.draw(in: NSRect(origin: .zero, size: size))
-        rep.draw(in: rect)
-        image.unlockFocus()
-        guard let tiff = image.tiffRepresentation, let out = NSBitmapImageRep(data: tiff) else { return base }
-        return out
-    }
-
     /// The window with its title bar and toolbar, plus any sheet drawn over it.
     private func captureWithSheets(_ window: NSWindow) -> NSBitmapImageRep? {
         guard let frameView = window.contentView?.superview ?? window.contentView,
               let flat = capture(frameView) else { return nil }
         if ProcessInfo.processInfo.environment["LUNE_SNAPSHOT_DUMP"] != nil { dump(frameView, depth: 0) }
-        let base = drawingSidebar(of: frameView, over: flat)
+        let base = flat
         guard let sheet = window.attachedSheet ?? window.sheets.first,
               let sheetRep = (sheet.contentView?.superview).flatMap(capture) else { return base }
 
