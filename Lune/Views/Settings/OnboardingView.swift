@@ -30,9 +30,12 @@ struct OnboardingView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 16) {
-                        LuneField(label: "Server address") {
-                            TextField("", text: $serverURL, prompt: Text("https://music.example.com"))
-                                .textContentType(.URL)
+                        VStack(alignment: .leading, spacing: 6) {
+                            LuneField(label: "Server address") {
+                                TextField("", text: $serverURL, prompt: Text("https://music.example.com"))
+                                    .textContentType(.URL)
+                            }
+                            PlainHTTPNote(address: serverURL)
                         }
                         LuneField(label: "Username") {
                             TextField("", text: $username)

@@ -161,13 +161,19 @@ private struct ServerSettingsPage: View {
                 }
 
                 VStack(alignment: .leading, spacing: 14) {
-                    LuneField(label: "Local address", note: "optional") {
-                        TextField("", text: $localURL, prompt: Text("http://192.168.1.100:4533"))
-                            .textContentType(.URL)
+                    VStack(alignment: .leading, spacing: 6) {
+                        LuneField(label: "Local address", note: "optional") {
+                            TextField("", text: $localURL, prompt: Text("http://192.168.1.100:4533"))
+                                .textContentType(.URL)
+                        }
+                        PlainHTTPNote(address: localURL)
                     }
-                    LuneField(label: "Remote address", note: "optional") {
-                        TextField("", text: $remoteURL, prompt: Text("https://music.example.com"))
-                            .textContentType(.URL)
+                    VStack(alignment: .leading, spacing: 6) {
+                        LuneField(label: "Remote address", note: "optional") {
+                            TextField("", text: $remoteURL, prompt: Text("https://music.example.com"))
+                                .textContentType(.URL)
+                        }
+                        PlainHTTPNote(address: remoteURL)
                     }
                     LuneField(label: "Username") {
                         TextField("", text: $username)

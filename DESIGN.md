@@ -123,7 +123,9 @@ own fonts in menus and alerts.
   radius (`LuneFocusRing`). Lune's button styles, fields and switches draw it in place of the system ring.
 - The expanded and full-screen players are overlays. The queue is a sheet with Done pinned at the bottom.
 - Settings is a page in the main window: Server, Playback, Cache and Last.fm as rows, each opening its own page.
-  Playback, Cache and the Last.fm switch apply at once; Server details are saved with the pinned Save.
+  Playback, Cache and the Last.fm switch apply at once; Server details are saved with the pinned Save. Under each server
+  address field (here and in onboarding), a one-line muted note (`PlainHTTPNote`) warns when the address is plain
+  `http://` to a host other than localhost; it never blocks Test connection or Save.
 - About Lune is the 1f.15 About page: icon tile, name, version, one sentence, then Made by, Privacy policy,
   Send feedback, Open-source licences (a sheet) and GitHub.
 - Certificate warnings stay native alerts.
