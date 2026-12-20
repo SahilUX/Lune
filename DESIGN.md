@@ -166,6 +166,9 @@ as an image.
 The icon is the approved `public/icons/apps/lune.svg` from the sahilsaleem.com repository, kept byte for
 byte in `scripts/app-icon.svg`. `swift scripts/app-icon.swift scripts/app-icon.svg Lune/Assets.xcassets/AppIcon.appiconset`
 writes every size. Don't redraw the crescent, the pink dot or the S. signature.
+The script scales the art (crescent, dot and S. together) to 0.88 about the centre, in memory, inside the
+unchanged rounded tile, so the S. clears the tile's corner by at least 3% of the icon width (about 5%
+at 0.88; at full size it crosses the corner). Keep that scale, and never move or resize the S. on its own.
 
 ---
 
