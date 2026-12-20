@@ -10,10 +10,11 @@ struct UntrustedCertificate: LocalizedError, Sendable, Equatable {
     let fingerprint: String
     /// True when the host already has a pinned certificate and this is a different one.
     let changed: Bool
-    /// True when the server sent an issued certificate without the chain above it.
+    /// True when the evaluated chain was a lone certificate that someone else issued.
     var incompleteChain = false
 
-    static let incompleteChainHint = "The server didn't send its full certificate chain. Ask the server's admin to serve the full chain (for nginx, use fullchain.pem). Pinning this certificate works, but you'll be asked again when it renews."
+    // From macOS 27.4, trust evaluation no longer fetches a missing intermediate through AIA.
+    static let incompleteChainHint = "The server may not be sending its full certificate chain. If its certificate is from a public authority such as Let's Encrypt, ask the server's admin to serve the full chain (for nginx, use fullchain.pem). Pinning this certificate works, but you'll be asked again when it renews."
 
     var formattedFingerprint: String { ServerTrust.format(fingerprint) }
 
@@ -115,8 +116,8 @@ final class ServerTrust: @unchecked Sendable {
     // MARK: - Chain
 
     /// True when the evaluated chain is only a leaf that another certificate
-    /// issued: the server left out the rest and macOS couldn't supply it. It
-    /// picks the wording of the warning and has no say in what is trusted.
+    /// issued, often because the server left out its intermediate. It picks
+    /// the wording of the warning and has no say in what is trusted.
     static func isIncompleteChain(_ chain: [SecCertificate]) -> Bool {
         guard chain.count == 1, let leaf = chain.first,
               let issuer = SecCertificateCopyNormalizedIssuerSequence(leaf) as Data?,
