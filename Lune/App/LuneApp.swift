@@ -4,6 +4,7 @@ import SwiftUI
 struct LuneApp: App {
     @State private var playerEngine = PlayerEngine.shared
     @State private var libraryStore: LibraryStore
+    @AppStorage("menuBarEnabled") private var menuBarEnabled = true
 
     init() {
         // Before anything reads a secret.
@@ -17,6 +18,12 @@ struct LuneApp: App {
         Task.detached(priority: .utility) { URLCache.shared.removeAllCachedResponses() }
         _libraryStore = State(initialValue: LibraryStore.shared)
         LuneFont.register()
+    }
+
+    /// Passing `$menuBarEnabled` straight to `isInserted` loses the first switch-off after
+    /// launch: MenuBarExtra writes `true` back. A get/set binding over the same value doesn't.
+    private var menuBarInserted: Binding<Bool> {
+        Binding(get: { menuBarEnabled }, set: { menuBarEnabled = $0 })
     }
 
     var body: some Scene {
@@ -38,7 +45,7 @@ struct LuneApp: App {
             PlaybackCommands()
         }
 
-        MenuBarExtra("Lune", systemImage: "music.note") {
+        MenuBarExtra("Lune", systemImage: "music.note", isInserted: menuBarInserted) {
             MenuBarPlayerView()
                 .environment(playerEngine)
                 .environment(libraryStore)
