@@ -1,0 +1,35 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "example-server",
+    "serverVersion": "1.0.0",
+    "openSubsonic": true,
+    "albumList2": {
+      "album": [
+        {
+          "id": "album-1",
+          "name": "First Example Album",
+          "artist": "Example Artist",
+          "artistId": "artist-1",
+          "coverArt": "al-album-1",
+          "songCount": 2,
+          "duration": 425,
+          "created": "2001-01-01T00:00:00Z",
+          "year": 2001,
+          "genre": "Ambient",
+          "genres": [
+            {
+              "name": "Ambient"
+            }
+          ],
+          "starred": "2001-02-03T04:05:06Z"
+        },
+        {
+          "id": "album-2",
+          "name": "Second Example Album"
+        }
+      ]
+    }
+  }
+}
