@@ -366,7 +366,7 @@ private struct PlaybackSettingsPage: View {
     @AppStorage("localBitrate") private var localBitrate = 0
     @AppStorage("remoteFormat") private var remoteFormat = ""
     @AppStorage("remoteBitrate") private var remoteBitrate = 0
-    @AppStorage("menuBarEnabled") private var menuBarEnabled = false
+    @AppStorage("menuBarEnabled") private var menuBarEnabled = true
     @AppStorage("pipHidesMainWindow") private var pipHidesMainWindow = false
 
     private static let formats: [(String, String)] = [
