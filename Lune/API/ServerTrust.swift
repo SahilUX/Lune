@@ -14,7 +14,7 @@ struct UntrustedCertificate: LocalizedError, Sendable, Equatable {
     var incompleteChain = false
 
     // From macOS 27.4, trust evaluation no longer fetches a missing intermediate through AIA.
-    static let incompleteChainHint = "The server may not be sending its full certificate chain. If its certificate is from a public authority such as Let's Encrypt, ask the server's admin to serve the full chain (for nginx, use fullchain.pem). Pinning this certificate works, but you'll be asked again when it renews."
+    static let incompleteChainHint = "The server may not be sending its full certificate chain. If its certificate is from a public authority such as Let's Encrypt, ask the server's admin to serve the full chain (for nginx, use fullchain.pem). If it's from your own private CA, that's expected: trust the CA in Keychain Access, or pin this certificate. Lune asks again when a pinned certificate renews."
 
     var formattedFingerprint: String { ServerTrust.format(fingerprint) }
 

@@ -51,7 +51,7 @@ The DMG is signed with a Developer ID certificate and notarized by Apple, so it 
 
 #### Self-signed certificates
 
-If your server uses a certificate macOS doesn't trust (self-signed, or from a private CA), Lune shows its SHA-256 fingerprint and asks whether to trust it. Trusting pins that exact certificate for that host: Lune accepts it only when it matches, and asks again if the certificate changes. Normal TLS checks stay on for everything else. Pinned hosts are listed under Settings > Server > Trusted Certificates, where you can forget them. If a certificate from a public CA shows as not trusted, the server may not be sending its full chain: serve the full chain (for nginx, `fullchain.pem`) instead of pinning the certificate. With a private CA, you can instead trust its root certificate in your keychain (the server still has to send any intermediates).
+If your server uses a certificate macOS doesn't trust (self-signed, or from a private CA), Lune shows its SHA-256 fingerprint and asks whether to trust it. Trusting pins that exact certificate for that host: Lune accepts it only when it matches, and asks again if the certificate changes. Normal TLS checks stay on for everything else. Pinned hosts are listed under Settings > Server > Trusted Certificates, where you can forget them. If a certificate from a public CA shows as not trusted, the server may not be sending its full chain: serve the full chain (for nginx, `fullchain.pem`) instead of pinning the certificate. A certificate signed directly by a private root shows this same prompt. With a private CA, you can instead trust its root certificate in your keychain (the server still has to send any intermediates).
 
 ### Last.fm Scrobbling
 
