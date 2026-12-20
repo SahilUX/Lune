@@ -50,7 +50,12 @@ struct QueueView: View {
                                 player.play(songs: player.queue, startingAt: index)
                             }
                     }
-                    .onMove { player.move(fromOffsets: $0, toOffset: $1) }
+                    .onMove { offsets, destination in
+                        let order = player.queue.map(\.id)
+                        player.move(fromOffsets: offsets, toOffset: destination)
+                        // A row dropped back where it started moved nothing.
+                        if player.queue.map(\.id) != order { Haptics.drop() }
+                    }
                     .onDelete { player.remove(at: $0) }
 
                     // Destructive, alone at the end of the content, and confirmed. It only

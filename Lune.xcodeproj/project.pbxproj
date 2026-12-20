@@ -39,6 +39,7 @@
 		45EB8125B788FFEE8F797103 /* PlaylistDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F2FF2798CB0BBBFB08F97A /* PlaylistDetailView.swift */; };
 		46392E4F4B8A2B329C892A72 /* Song.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14B167E0D0513569E930B6C7 /* Song.swift */; };
 		46E09F2835C147633C4580AA /* RecordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6A657692D6AD75F2AF21ADA /* RecordView.swift */; };
+		4F1FD255A84B00DE8FF9E9E7 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2F28E90EFC12B1A55122F2 /* Haptics.swift */; };
 		524BF5B79BE65B29C0684F34 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D49E71FA2B5798E195B6C32 /* SettingsView.swift */; };
 		54F6FC6F0269F1EA2CC0F322 /* GenreListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 617ADD0A25D931AFD7430CC7 /* GenreListView.swift */; };
 		5516E30B3C9EDAA59835B1D8 /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65F8F00605DBCC4D0E8EF519 /* QueueView.swift */; };
@@ -102,6 +103,7 @@
 		DE226BAF2D0AF57EF527ACE4 /* SongListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A4E8A68C81277876327542 /* SongListView.swift */; };
 		E00DBC5466CB75BF8053BDC6 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A542425EE371AA0F3372477 /* AboutView.swift */; };
 		E6823B4B0250EF806D11BD47 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18DD0111D3FC8C3D81825AC2 /* LibraryStore.swift */; };
+		E8A57AA8CB621EA2DED29D1F /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2F28E90EFC12B1A55122F2 /* Haptics.swift */; };
 		E9727E4250F283721B8B32B6 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F6199E447433289B78062A /* OnboardingView.swift */; };
 		EB09D71A6AFCF98F0EDC60EE /* Archivo.ttf in Resources */ = {isa = PBXBuildFile; fileRef = DBA254081E6039B1A31CCADF /* Archivo.ttf */; };
 		EBA14E3C6E75C3509F7BFA3B /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A542425EE371AA0F3372477 /* AboutView.swift */; };
@@ -159,6 +161,7 @@
 		B1E1288F989F8A1F73C1D7A4 /* ArtistListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtistListView.swift; sourceTree = "<group>"; };
 		B1F2FF2798CB0BBBFB08F97A /* PlaylistDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistDetailView.swift; sourceTree = "<group>"; };
 		B97E0CBD5876569943994C61 /* AlbumGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumGridView.swift; sourceTree = "<group>"; };
+		BA2F28E90EFC12B1A55122F2 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		BB714D036EFA5C9D1FBEC458 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BF1C246341EFC5A12D241026 /* PinnedAssetLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinnedAssetLoader.swift; sourceTree = "<group>"; };
 		C9B4A8F1B77DFF086AD1B771 /* LuneDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuneDesign.swift; sourceTree = "<group>"; };
@@ -422,6 +425,7 @@
 			isa = PBXGroup;
 			children = (
 				0E7989C36D8988E4853441F1 /* DurationFormatter.swift */,
+				BA2F28E90EFC12B1A55122F2 /* Haptics.swift */,
 				91607729F1033EC13FCCB877 /* SnapshotMode.swift */,
 			);
 			path = Utilities;
@@ -564,6 +568,7 @@
 				D29652DF5C93C4745E8F9E21 /* DurationFormatter.swift in Sources */,
 				8BCFE86557A20FF58216218A /* FullPlayerView.swift in Sources */,
 				54F6FC6F0269F1EA2CC0F322 /* GenreListView.swift in Sources */,
+				E8A57AA8CB621EA2DED29D1F /* Haptics.swift in Sources */,
 				A3AE5FA672809A576D3E0148 /* HeartButton.swift in Sources */,
 				15CEF148DC21E84166D8D0F6 /* ImageCache.swift in Sources */,
 				D0647F1A49C7FBA130281AF1 /* KeychainStore.swift in Sources */,
@@ -617,6 +622,7 @@
 				F641446DF4732B74EE888127 /* DurationFormatter.swift in Sources */,
 				312144264C1A9488777C3E9B /* FullPlayerView.swift in Sources */,
 				79C4ACCF5C5EC32230589BAF /* GenreListView.swift in Sources */,
+				4F1FD255A84B00DE8FF9E9E7 /* Haptics.swift in Sources */,
 				A8449D5298C0789CA541C9F3 /* HeartButton.swift in Sources */,
 				0CB4C26A08397BD788BC7C74 /* ImageCache.swift in Sources */,
 				6D3D3DE9625E9D78F8280E34 /* KeychainStore.swift in Sources */,
