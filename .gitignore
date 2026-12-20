@@ -12,6 +12,7 @@ build/
 *.xcodeproj/xcuserdata/
 *.xcodeproj/project.xcworkspace/xcuserdata/
 DerivedData/
+.dd/
 
 # macOS
 .DS_Store

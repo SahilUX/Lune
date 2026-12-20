@@ -44,6 +44,26 @@ targets:
         CFBundleShortVersionString: "1.1"
         CFBundleVersion: "2"
 
+  # Not hosted by the app: a hosted run would launch Lune, which reads the real settings and
+  # Keychain and loads the saved server. The bundle compiles the app's Swift sources instead
+  # (all but the @main entry point), so tests use them without `@testable import`.
+  LuneTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LuneTests
+      - path: Lune
+        includes:
+          - "**/*.swift"
+        excludes:
+          - "App/LuneApp.swift"
+    settings:
+      base:
+        PRODUCT_NAME: LuneTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.sahil.lune.tests
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: ""
+
 schemes:
   Lune:
     build:
@@ -53,6 +73,8 @@ schemes:
       config: Debug
     test:
       config: Debug
+      targets:
+        - LuneTests
     profile:
       config: Release
     analyze:
