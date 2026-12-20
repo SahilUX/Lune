@@ -23,6 +23,7 @@ enum SettingsPage: Hashable {
 struct SettingsView: View {
     @Environment(LibraryStore.self) private var library
     @State private var path: [SettingsPage] = []
+    @State private var serverDraft = ServerDraft()
     @State private var titleHidden = false
     @State private var cacheBytes: Int64 = 0
     @AppStorage("localFormat") private var localFormat = ""
@@ -38,7 +39,7 @@ struct SettingsView: View {
             Group {
                 switch path.last {
                 case nil: root
-                case .server: ServerSettingsPage(path: $path, titleHidden: $titleHidden)
+                case .server: ServerSettingsPage(draft: serverDraft, path: $path, titleHidden: $titleHidden)
                 case .playback: PlaybackSettingsPage(titleHidden: $titleHidden)
                 case .cache: CacheSettingsPage(cacheBytes: $cacheBytes, titleHidden: $titleHidden)
                 case .lastfm: LastFMSettingsPage(titleHidden: $titleHidden)
@@ -128,16 +129,35 @@ private struct SettingsScroll<Content: View>: View {
 
 // MARK: - Server
 
+/// The Server page's fields, including unsaved edits. `SettingsView` owns it because the page
+/// is rebuilt after Back from another page, such as a certificate.
+@MainActor @Observable
+private final class ServerDraft {
+    var localURL = ""
+    var remoteURL = ""
+    var username = ""
+    var password = ""
+    var apiKey = ""
+    var signInMethod: AuthMethod = .password
+    private var isFilled = false
+
+    /// Fills the fields from the saved server, the first time only.
+    func fillOnce(from config: ServerConfig?) {
+        guard !isFilled else { return }
+        isFilled = true
+        guard let config else { return }
+        localURL = config.localURL ?? ""
+        remoteURL = config.remoteURL ?? ""
+        username = config.username
+        signInMethod = config.signInMethod
+    }
+}
+
 private struct ServerSettingsPage: View {
+    @Bindable var draft: ServerDraft
     @Binding var path: [SettingsPage]
     @Binding var titleHidden: Bool
     @Environment(LibraryStore.self) private var library
-    @State private var localURL = ""
-    @State private var remoteURL = ""
-    @State private var username = ""
-    @State private var password = ""
-    @State private var apiKey = ""
-    @State private var signInMethod: AuthMethod = .password
     @State private var isVerifying = false
     @State private var result: ServerResult?
     @State private var untrustedCertificate: UntrustedCertificate?
@@ -163,33 +183,33 @@ private struct ServerSettingsPage: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
                         LuneField(label: "Local address", note: "optional") {
-                            TextField("", text: $localURL, prompt: Text("http://192.168.1.100:4533"))
+                            TextField("", text: $draft.localURL, prompt: Text("http://192.168.1.100:4533"))
                                 .textContentType(.URL)
                         }
-                        PlainHTTPNote(address: localURL)
+                        PlainHTTPNote(address: draft.localURL)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         LuneField(label: "Remote address", note: "optional") {
-                            TextField("", text: $remoteURL, prompt: Text("https://music.example.com"))
+                            TextField("", text: $draft.remoteURL, prompt: Text("https://music.example.com"))
                                 .textContentType(.URL)
                         }
-                        PlainHTTPNote(address: remoteURL)
+                        PlainHTTPNote(address: draft.remoteURL)
                     }
                     LuneField(label: "Username") {
-                        TextField("", text: $username)
+                        TextField("", text: $draft.username)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Sign in with").font(LuneFont.label)
                         LuneSegmented(options: [("Password", AuthMethod.password), ("API key", AuthMethod.apiKey)],
-                                      selection: $signInMethod)
+                                      selection: $draft.signInMethod)
                     }
-                    switch signInMethod {
+                    switch draft.signInMethod {
                     case .password:
-                        LuneField(label: "Password") { SecureField("", text: $password) }
+                        LuneField(label: "Password") { SecureField("", text: $draft.password) }
                     case .apiKey:
                         LuneField(label: "API key",
                                   helper: "An OpenSubsonic API key (Navidrome 0.65.0 and later). Lune sends it instead of your password.") {
-                            SecureField("", text: $apiKey)
+                            SecureField("", text: $draft.apiKey)
                         }
                     }
                 }
@@ -251,16 +271,12 @@ private struct ServerSettingsPage: View {
     }
 
     private func prefill() {
+        // Trusted hosts are read on every appearance, so a forgotten certificate drops off.
         trustedHosts = ServerTrust.shared.trustedHosts
-        if let config = library.serverConfig {
-            localURL = config.localURL ?? ""
-            remoteURL = config.remoteURL ?? ""
-            username = config.username
-            signInMethod = config.signInMethod
-        }
+        draft.fillOnce(from: library.serverConfig)
         #if DEBUG
         if let scenario = SnapshotState.current {
-            password = "demo-password"
+            draft.password = "demo-password"
             trustedHosts = ["music.example.com"]
             result = scenario == .serverOK ? .connected : nil
         }
@@ -268,22 +284,22 @@ private struct ServerSettingsPage: View {
     }
 
     private var enteredCredential: SubsonicCredential {
-        switch signInMethod {
-        case .password: .password(password)
-        case .apiKey: .apiKey(apiKey)
+        switch draft.signInMethod {
+        case .password: .password(draft.password)
+        case .apiKey: .apiKey(draft.apiKey)
         }
     }
 
     private var canSubmit: Bool {
-        guard !(localURL.isEmpty && remoteURL.isEmpty), !username.isEmpty else { return false }
-        switch signInMethod {
-        case .password: return !password.isEmpty
-        case .apiKey: return !apiKey.isEmpty
+        guard !(draft.localURL.isEmpty && draft.remoteURL.isEmpty), !draft.username.isEmpty else { return false }
+        switch draft.signInMethod {
+        case .password: return !draft.password.isEmpty
+        case .apiKey: return !draft.apiKey.isEmpty
         }
     }
 
     private func save() {
-        let config = ServerConfig(localURL: localURL, remoteURL: remoteURL, username: username)
+        let config = ServerConfig(localURL: draft.localURL, remoteURL: draft.remoteURL, username: draft.username)
         do {
             try library.saveServerConfig(config, credential: enteredCredential)
             result = .saved
@@ -295,7 +311,7 @@ private struct ServerSettingsPage: View {
     private func testConnection() async {
         isVerifying = true
         result = nil
-        let config = ServerConfig(localURL: localURL, remoteURL: remoteURL, username: username)
+        let config = ServerConfig(localURL: draft.localURL, remoteURL: draft.remoteURL, username: draft.username)
         // The test points the shared client at whatever is typed here; put the saved server
         // back afterwards so leaving Settings without saving doesn't leave bad credentials live.
         defer { library.restoreSavedServerConfig() }
