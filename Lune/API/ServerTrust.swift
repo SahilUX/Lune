@@ -10,6 +10,11 @@ struct UntrustedCertificate: LocalizedError, Sendable, Equatable {
     let fingerprint: String
     /// True when the host already has a pinned certificate and this is a different one.
     let changed: Bool
+    /// True when the evaluated chain was a lone certificate that someone else issued.
+    var incompleteChain = false
+
+    // From macOS 27.4, trust evaluation no longer fetches a missing intermediate through AIA.
+    static let incompleteChainHint = "The server may not be sending its full certificate chain. If its certificate is from a public authority such as Let's Encrypt, ask the server's admin to serve the full chain (for nginx, use fullchain.pem). If it's from your own private CA, that's expected: trust the CA in Keychain Access, or pin this certificate. Lune asks again when a pinned certificate renews."
 
     var formattedFingerprint: String { ServerTrust.format(fingerprint) }
 
@@ -17,7 +22,8 @@ struct UntrustedCertificate: LocalizedError, Sendable, Equatable {
         if changed {
             return "The certificate for \(host) has changed since you trusted it. Open Settings > Server and choose Test Connection to review it."
         }
-        return "The certificate for \(host) isn't trusted by macOS. Open Settings > Server and choose Test Connection to review it."
+        let message = "The certificate for \(host) isn't trusted by macOS. Open Settings > Server and choose Test Connection to review it."
+        return incompleteChain ? "\(message) \(Self.incompleteChainHint)" : message
     }
 }
 
@@ -33,7 +39,12 @@ final class ServerTrust: @unchecked Sendable {
     private let lock = NSLock()
     private let defaults: UserDefaults
     private var pins: [String: Set<String>]
-    private var rejected: [String: String] = [:]
+    private var rejected: [String: Rejection] = [:]
+
+    private struct Rejection {
+        let fingerprint: String
+        let incompleteChain: Bool
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -77,8 +88,10 @@ final class ServerTrust: @unchecked Sendable {
 
     // MARK: - Rejections (what the delegate saw, so callers can offer to trust it)
 
-    fileprivate func recordRejected(host: String, fingerprint: String) {
-        lock.withLock { rejected[host.lowercased()] = fingerprint }
+    fileprivate func recordRejected(host: String, fingerprint: String, incompleteChain: Bool) {
+        lock.withLock {
+            rejected[host.lowercased()] = Rejection(fingerprint: fingerprint, incompleteChain: incompleteChain)
+        }
     }
 
     fileprivate func clearRejected(host: String) {
@@ -95,8 +108,22 @@ final class ServerTrust: @unchecked Sendable {
             .serverCertificateNotYetValid,
         ]
         guard certificateCodes.contains(urlError.code) else { return error }
-        guard let fingerprint = lock.withLock({ rejected[host.lowercased()] }) else { return error }
-        return UntrustedCertificate(host: host, fingerprint: fingerprint, changed: hasPins(for: host))
+        guard let rejection = lock.withLock({ rejected[host.lowercased()] }) else { return error }
+        return UntrustedCertificate(host: host, fingerprint: rejection.fingerprint, changed: hasPins(for: host),
+                                    incompleteChain: rejection.incompleteChain)
+    }
+
+    // MARK: - Chain
+
+    /// True when the evaluated chain is only a leaf that another certificate
+    /// issued, often because the server left out its intermediate. It picks
+    /// the wording of the warning and has no say in what is trusted.
+    static func isIncompleteChain(_ chain: [SecCertificate]) -> Bool {
+        guard chain.count == 1, let leaf = chain.first,
+              let issuer = SecCertificateCopyNormalizedIssuerSequence(leaf) as Data?,
+              let subject = SecCertificateCopyNormalizedSubjectSequence(leaf) as Data?
+        else { return false }
+        return issuer != subject
     }
 
     // MARK: - Formatting
@@ -146,7 +173,7 @@ final class PinningSessionDelegate: NSObject, URLSessionDelegate, @unchecked Sen
             return
         }
 
-        guard let leaf = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first else {
+        guard let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let leaf = chain.first else {
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
@@ -155,7 +182,8 @@ final class PinningSessionDelegate: NSObject, URLSessionDelegate, @unchecked Sen
             store.clearRejected(host: space.host)
             completionHandler(.useCredential, URLCredential(trust: trust))
         } else {
-            store.recordRejected(host: space.host, fingerprint: fingerprint)
+            store.recordRejected(host: space.host, fingerprint: fingerprint,
+                                 incompleteChain: ServerTrust.isIncompleteChain(chain))
             completionHandler(.cancelAuthenticationChallenge, nil)
         }
     }

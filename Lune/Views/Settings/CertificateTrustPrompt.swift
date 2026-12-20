@@ -27,9 +27,12 @@ extension View {
     }
 
     private func message(for cert: UntrustedCertificate) -> String {
+        let cause = cert.incompleteChain
+            ? UntrustedCertificate.incompleteChainHint
+            : "That is normal for a self-signed certificate on your own server."
         let intro = cert.changed
             ? "\(cert.host) is presenting a different certificate from the one you trusted. This is expected if you renewed it, and a warning sign otherwise."
-            : "macOS can't verify the certificate for \(cert.host). That is normal for a self-signed certificate on your own server."
+            : "macOS can't verify the certificate for \(cert.host). \(cause)"
         return """
         \(intro)
 
