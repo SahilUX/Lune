@@ -41,6 +41,7 @@ If you change `project.yml`, or add, move or remove a source, test or fixture fi
 - SwiftUI for all UI. No third-party packages; use system frameworks.
 - Credentials go in the Keychain, never in `UserDefaults` or source. Never commit `Lune/Config/Secrets.swift`.
 - Certificate trust is pinned per host, with normal TLS checks everywhere else. Don't add a code path that accepts any certificate.
+- The app is sandboxed (`Lune/Lune.entitlements`, generated from `project.yml`). A feature that needs files, devices or incoming connections needs its own entitlement. Builds made with `CODE_SIGNING_ALLOWED=NO` have no entitlements, so they run outside the sandbox: check sandbox behaviour with a signed build.
 - Stored data (UserDefaults keys, Keychain items, the track cache layout) is read by every installed version. Changing it needs a migration.
 - Branch from `main`, keep commits focused, and open a pull request.
 

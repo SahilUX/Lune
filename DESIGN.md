@@ -367,6 +367,11 @@ Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key i
 | Last.fm username | UserDefaults | — |
 | Last.fm scrobbling enabled | UserDefaults | false |
 
+Lune runs in the App Sandbox, so its settings and caches live in `~/Library/Containers/com.sahil.lune`. The first time
+a sandboxed Lune opens, macOS creates that folder and brings over what an earlier version left: the settings file by
+itself, and the caches in `~/Library/Application Support/Lune` because `Lune/Resources/container-migration.plist` lists
+them. macOS does this once and it doesn't run in reverse: an older, unsandboxed Lune doesn't look in the container.
+
 ---
 
 ## 6. Keyboard Shortcuts
