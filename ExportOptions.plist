@@ -7,7 +7,14 @@
 	<key>teamID</key>
 	<string>627Y9R25T5</string>
 	<key>signingStyle</key>
-	<string>automatic</string>
+	<string>manual</string>
+	<key>signingCertificate</key>
+	<string>Developer ID Application</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.sahil.lune</key>
+		<string>Lune Developer ID</string>
+	</dict>
 	<key>destination</key>
 	<string>export</string>
 </dict>

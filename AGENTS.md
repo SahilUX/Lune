@@ -39,7 +39,7 @@ If you change `project.yml`, or add, move or remove a source, test or fixture fi
 
 - Swift 6 strict concurrency: mark UI types `@MainActor`, keep shared state in actors or `@Observable` types, and avoid `@unchecked Sendable` and `nonisolated(unsafe)` (the certificate-pinning code uses the former; don't add more without a comment saying why).
 - SwiftUI for all UI. No third-party packages; use system frameworks.
-- Credentials go in the Keychain, never in `UserDefaults` or source. Never commit `Lune/Config/Secrets.swift`.
+- Credentials go in the Keychain, never in `UserDefaults` or source. They go through `KeychainStore`, which uses the data protection keychain; builds without signing fall back to the login keychain. Never commit `Lune/Config/Secrets.swift`.
 - Certificate trust is pinned per host, with normal TLS checks everywhere else. Don't add a code path that accepts any certificate.
 - The app is sandboxed (`Lune/Lune.entitlements`, generated from `project.yml`). A feature that needs files, devices or incoming connections needs its own entitlement. Builds made with `CODE_SIGNING_ALLOWED=NO` have no entitlements, so they run outside the sandbox: check sandbox behaviour with a signed build.
 - Stored data (UserDefaults keys, Keychain items, the track cache layout) is read by every installed version. Changing it needs a migration.

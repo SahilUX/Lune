@@ -8,14 +8,16 @@
 # Output: ~/Downloads/Lune-<version>/Lune-<version>.dmg (nothing else).
 #
 # Needs: a "Developer ID Application" certificate for team 627Y9R25T5 in the
-# login keychain, a notarytool keychain profile named "lune-notary"
-# (override with NOTARY_PROFILE), xcodegen, and Lune/Config/Secrets.swift.
+# login keychain, its provisioning profile "Lune Developer ID", a notarytool
+# keychain profile named "lune-notary" (override with NOTARY_PROFILE), xcodegen,
+# and Lune/Config/Secrets.swift.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 NOTARY_PROFILE=${NOTARY_PROFILE:-lune-notary}
 TEAM_ID=627Y9R25T5
+PROFILE_NAME="Lune Developer ID"
 BUILD="$ROOT/build/release"
 ARCHIVE="$BUILD/Lune.xcarchive"
 EXPORT="$BUILD/export"
@@ -34,6 +36,33 @@ for name in apiKey apiSecret; do
   esac
 done
 
+# The keychain access group needs this profile. Stop here if it's missing, before anything is
+# built or signed.
+profile_installed() {
+  local file plist now
+  plist=$(mktemp)
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  for file in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"/*.provisionprofile \
+              "$HOME/Library/MobileDevice/Provisioning Profiles"/*.provisionprofile; do
+    [ -f "$file" ] || continue
+    security cms -D -i "$file" -o "$plist" 2>/dev/null || continue
+    [ "$(plutil -extract Name raw "$plist" 2>/dev/null)" = "$PROFILE_NAME" ] || continue
+    [ "$(plutil -extract TeamIdentifier.0 raw "$plist" 2>/dev/null)" = "$TEAM_ID" ] || continue
+    # Both are UTC in the same format, so they compare as text.
+    if [[ "$(plutil -extract ExpirationDate raw "$plist" 2>/dev/null)" > "$now" ]]; then
+      rm -f "$plist"
+      return 0
+    fi
+  done
+  rm -f "$plist"
+  return 1
+}
+if ! profile_installed; then
+  echo "No valid provisioning profile named \"$PROFILE_NAME\" is installed, so nothing was built." >&2
+  echo "README.md, \"Releasing\", says how to make it." >&2
+  exit 1
+fi
+
 rm -rf "$BUILD"
 mkdir -p "$BUILD"
 
@@ -44,13 +73,13 @@ echo "==> Archiving"
 xcodebuild archive \
   -project Lune.xcodeproj -scheme Lune -configuration Release \
   -archivePath "$ARCHIVE" -destination "generic/platform=macOS" \
-  -quiet
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" \
+  PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" -quiet
 
 echo "==> Exporting (Developer ID)"
 xcodebuild -exportArchive \
   -archivePath "$ARCHIVE" -exportPath "$EXPORT" \
-  -exportOptionsPlist ExportOptions.plist \
-  -allowProvisioningUpdates -quiet
+  -exportOptionsPlist ExportOptions.plist -quiet
 
 APP="$EXPORT/Lune.app"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
@@ -59,6 +88,18 @@ OUT="$HOME/Downloads/Lune-$VERSION"
 echo "==> Lune $VERSION ($BUILDNUM)"
 
 codesign --verify --deep --strict "$APP"
+
+# Without a profile that allows its keychain access group, macOS won't open the app.
+if [ ! -f "$APP/Contents/embedded.provisionprofile" ]; then
+  echo "The exported app has no embedded provisioning profile." >&2
+  exit 1
+fi
+codesign -d --entitlements - --xml "$APP" >"$BUILD/entitlements.plist" 2>/dev/null || true
+GROUP=$(/usr/libexec/PlistBuddy -c "Print :keychain-access-groups:0" "$BUILD/entitlements.plist" 2>/dev/null || true)
+if [ "$GROUP" != "$TEAM_ID.com.sahil.lune" ]; then
+  echo "The exported app is missing its keychain access group." >&2
+  exit 1
+fi
 
 # Pick the Developer ID identity by team, and fail unless exactly one matches.
 IDENTITIES=$(security find-identity -v -p codesigning \
