@@ -12,6 +12,7 @@
 		0744C77486BCD96163F4AABB /* NowPlayingBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4530BDD06B9E2F1A3ED0FC9E /* NowPlayingBar.swift */; };
 		08915B07F8372359E3BE57CD /* Secrets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE8482A709E26AE3D63D064 /* Secrets.swift */; };
 		08CD5ECB3193C9F116F04951 /* SongListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A4E8A68C81277876327542 /* SongListView.swift */; };
+		099F74CCFDF1B47E654C295F /* SignInTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 471F77751D8A6D155E56AA9A /* SignInTests.swift */; };
 		0CB4C26A08397BD788BC7C74 /* ImageCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0F2D433ABA795F3AB9A77E6 /* ImageCache.swift */; };
 		0E9B7FC1000D168D6B3E3E11 /* AppIconTile.svg in Resources */ = {isa = PBXBuildFile; fileRef = 470F33B83163224DF4C4A873 /* AppIconTile.svg */; };
 		0EA4210215E625F932353606 /* LuneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89FC9BDDE43C1CCF057DB437 /* LuneApp.swift */; };
@@ -132,6 +133,7 @@
 		40AFC6613F8B6128CD95B1D4 /* MenuBarPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPlayerView.swift; sourceTree = "<group>"; };
 		4530BDD06B9E2F1A3ED0FC9E /* NowPlayingBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingBar.swift; sourceTree = "<group>"; };
 		470F33B83163224DF4C4A873 /* AppIconTile.svg */ = {isa = PBXFileReference; path = AppIconTile.svg; sourceTree = "<group>"; };
+		471F77751D8A6D155E56AA9A /* SignInTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInTests.swift; sourceTree = "<group>"; };
 		54F009DE2A7823521E013BE2 /* Secrets.swift.template */ = {isa = PBXFileReference; path = Secrets.swift.template; sourceTree = "<group>"; };
 		55351C40028A8ED7AC1C5084 /* SkeletonLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkeletonLoader.swift; sourceTree = "<group>"; };
 		563AAE58A7BFF35F54B32E24 /* HeartButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartButton.swift; sourceTree = "<group>"; };
@@ -406,6 +408,7 @@
 			isa = PBXGroup;
 			children = (
 				34A9A0CEA78AFA7BDF99B5C8 /* DrawerModelTests.swift */,
+				471F77751D8A6D155E56AA9A /* SignInTests.swift */,
 				2EDEB0EC9613548DC93D56AA /* SubsonicDecodingTests.swift */,
 				AD3EA092E0A96FC0296F6245 /* Fixtures */,
 			);
@@ -596,6 +599,7 @@
 				9C812788A2C7BB0F05CC6515 /* ServerTrust.swift in Sources */,
 				1B24B6D1C1587D593367AB11 /* SettingsView.swift in Sources */,
 				1F09C5702D9C419AFDE5E1A9 /* SidebarView.swift in Sources */,
+				099F74CCFDF1B47E654C295F /* SignInTests.swift in Sources */,
 				C5D68079EB865101B5916A1A /* SkeletonLoader.swift in Sources */,
 				7F2433B5BB7503BBEB220FB1 /* SnapshotMode.swift in Sources */,
 				D0085BBB71B2665F7942B7C6 /* Song.swift in Sources */,

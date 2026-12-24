@@ -329,14 +329,14 @@ struct LastFMLoadErrorView: View {
     let error: Error
     let retry: () -> Void
 
-    private var title: String {
+    var title: String {
         if case LastFMError.apiError = error {
             return "Last.fm stats are unavailable right now"
         }
         return "Couldn't load from Last.fm"
     }
 
-    private var detail: String {
+    var detail: String {
         if case LastFMError.apiError(_, let message) = error {
             return message
         }
