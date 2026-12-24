@@ -24,6 +24,7 @@
 		1890242873832289D3A9EC30 /* SubsonicModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E1EDD2E607970BA8871521F /* SubsonicModels.swift */; };
 		1B24B6D1C1587D593367AB11 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D49E71FA2B5798E195B6C32 /* SettingsView.swift */; };
 		1F09C5702D9C419AFDE5E1A9 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 663593B69443D2E8B7C83F33 /* SidebarView.swift */; };
+		22528A3A73BB9102EF8579BE /* container-migration.plist in Resources */ = {isa = PBXBuildFile; fileRef = 82E0C8FFDB688FCA4FE36CD6 /* container-migration.plist */; };
 		2366D24DECCD1FEF44D9DC2A /* AlbumDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3664EF90969A7A2BD351731 /* AlbumDetailView.swift */; };
 		2644D8F14ED6BAC158969DCB /* ArtistListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1E1288F989F8A1F73C1D7A4 /* ArtistListView.swift */; };
 		296F19D8B1BC317E9E44B804 /* MenuBarPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40AFC6613F8B6128CD95B1D4 /* MenuBarPlayerView.swift */; };
@@ -149,6 +150,7 @@
 		7ECC0D263F4F24B95DD759D8 /* LyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsService.swift; sourceTree = "<group>"; };
 		812BBE895CF884F58AB05E7B /* LuneChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuneChrome.swift; sourceTree = "<group>"; };
 		81A10959EB2C028C2FDA07FC /* NowPlayingBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingBridge.swift; sourceTree = "<group>"; };
+		82E0C8FFDB688FCA4FE36CD6 /* container-migration.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "container-migration.plist"; sourceTree = "<group>"; };
 		86CED8F3628A21F9646C06A7 /* CertificateTrustPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CertificateTrustPrompt.swift; sourceTree = "<group>"; };
 		88AF59105D03679716D077AE /* PlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerEngine.swift; sourceTree = "<group>"; };
 		89FC9BDDE43C1CCF057DB437 /* LuneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuneApp.swift; sourceTree = "<group>"; };
@@ -272,6 +274,7 @@
 			isa = PBXGroup;
 			children = (
 				470F33B83163224DF4C4A873 /* AppIconTile.svg */,
+				82E0C8FFDB688FCA4FE36CD6 /* container-migration.plist */,
 				EA49267C8270E6A370DEF11F /* GitHubMark.svg */,
 				31850BA4DF1B7A68572E37BB /* Fonts */,
 			);
@@ -549,6 +552,7 @@
 				0647342557ECF7F2FBD46B82 /* Assets.xcassets in Resources */,
 				6857010CCC7D8DBDBE201D21 /* GitHubMark.svg in Resources */,
 				CD1BED4E33F82069EB7A10AC /* Secrets.swift.template in Resources */,
+				22528A3A73BB9102EF8579BE /* container-migration.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
