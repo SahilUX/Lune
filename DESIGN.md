@@ -127,7 +127,8 @@ own fonts in menus and alerts.
   address field (here and in onboarding), a one-line muted note (`PlainHTTPNote`) warns when the address is plain
   `http://` to a host other than localhost; it never blocks Test connection or Save.
 - About Lune is the 1f.15 About page: icon tile, name, version, one sentence, then Made by, Privacy policy,
-  Send feedback, Open-source licences (a sheet) and GitHub.
+  Send feedback, Open-source licences (a sheet), GitHub and Support my work (it unlocks nothing, and a Mac App
+  Store build leaves it out through the `APP_STORE` compilation condition).
 - Certificate warnings stay native alerts.
 
 ### 2.3 Key Views
