@@ -175,6 +175,9 @@ struct SecretVault: Sendable {
         } catch let error as KeychainError where error.isMissingEntitlement {
             try old.write(value, for: secret)
             _ = refused.withLock { $0.remove(secret) }
+            // A read without the entitlement can say "not found" instead of failing, and then
+            // only this mark keeps the item just written from being used.
+            unmarkMoved(secret, defaults)
             return
         }
         guard try current.read(secret) == value else { throw KeychainError.readBackMismatch }
@@ -238,6 +241,12 @@ struct SecretVault: Sendable {
 
     private func isMoved(_ secret: StoredSecret, _ defaults: UserDefaults) -> Bool {
         defaults.stringArray(forKey: Self.movedKey)?.contains(secret.rawValue) ?? false
+    }
+
+    private func unmarkMoved(_ secret: StoredSecret, _ defaults: UserDefaults) {
+        let moved = defaults.stringArray(forKey: Self.movedKey) ?? []
+        guard moved.contains(secret.rawValue) else { return }
+        defaults.set(moved.filter { $0 != secret.rawValue }, forKey: Self.movedKey)
     }
 
     private func markMoved(_ secret: StoredSecret, _ defaults: UserDefaults) {
