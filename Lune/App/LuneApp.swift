@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct LuneApp: App {
+    @NSApplicationDelegateAdaptor(LuneAppDelegate.self) private var appDelegate
     @State private var playerEngine = PlayerEngine.shared
     @State private var libraryStore: LibraryStore
     @AppStorage("menuBarEnabled") private var menuBarEnabled = true

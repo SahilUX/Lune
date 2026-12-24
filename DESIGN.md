@@ -130,6 +130,9 @@ own fonts in menus and alerts.
   Send feedback, Open-source licences (a sheet), GitHub and Support my work (it unlocks nothing, and a Mac App
   Store build leaves it out through the `APP_STORE` compilation condition).
 - Certificate warnings stay native alerts.
+- A failed load never reads as an empty library: the collection pages, Search and the detail drawers say what
+  failed and offer Try again. A song that can't play says so in the playback bar, and Play tries it again.
+- The Dock icon's menu has the playing song, Play or Pause, Next Track and Previous Track.
 
 ### 2.3 Key Views
 

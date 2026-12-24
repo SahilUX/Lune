@@ -18,6 +18,8 @@ final class PlayerEngine {
     /// whenever the queue is edited, so only the rows whose state really changed redraw.
     private(set) var currentSongID: String?
     private(set) var isPlaying = false
+    /// The current song failed to load or play. Play tries it again.
+    private(set) var playbackFailed = false
     private(set) var currentTime: Double = 0
     private(set) var duration: Double = 0
     var volume: Float = 1.0 {
@@ -42,6 +44,7 @@ final class PlayerEngine {
 
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
+    private var breakObserver: NSObjectProtocol?
     private var statusObserver: NSKeyValueObservation?
     private var rateObserver: NSKeyValueObservation?
     var nowPlayingBridge: NowPlayingBridge?
@@ -87,6 +90,10 @@ final class PlayerEngine {
     }
 
     func togglePlayPause() {
+        if playbackFailed, let song = currentSong {
+            loadAndPlay(song: song)
+            return
+        }
         if isPlaying {
             userPaused = true
             avPlayer.pause()
@@ -106,7 +113,7 @@ final class PlayerEngine {
     }
 
     func skipBackward() {
-        if currentTime > 3 {
+        if currentTime > 3 && !playbackFailed {
             seek(to: 0)
             return
         }
@@ -151,11 +158,13 @@ final class PlayerEngine {
     private var snapshotPosition: Double?
 
     /// Puts the player in a state for a demo screenshot without loading or playing anything.
-    func snapshotLoad(queue: [Song], index: Int, isPlaying: Bool, position: Double, lyrics: LyricsData?) {
+    func snapshotLoad(queue: [Song], index: Int, isPlaying: Bool, position: Double, lyrics: LyricsData?,
+                      playbackFailed: Bool = false) {
         guard SnapshotMode.isActive else { return }
         self.queue = queue
         currentIndex = index
         self.isPlaying = isPlaying
+        self.playbackFailed = playbackFailed
         currentTime = position
         snapshotPosition = position
         duration = Double(queue.indices.contains(index) ? queue[index].duration : 0)
@@ -200,6 +209,7 @@ final class PlayerEngine {
         currentLyrics = nil
         avPlayer.replaceCurrentItem(with: nil)
         isPlaying = false
+        playbackFailed = false
         nowPlayingBridge?.clear()
     }
 
@@ -229,6 +239,7 @@ final class PlayerEngine {
         submitScrobbleIfEligible(position: livePosition())
         cancelPendingLoads()
         userPaused = false
+        playbackFailed = false
         currentLyrics = nil
         let generation = loadGeneration
 
@@ -240,8 +251,17 @@ final class PlayerEngine {
                 self.setItem(url: cached, song: song)
             } else if let streamURL = try? SubsonicClient.shared.streamURL(songId: song.id) {
                 self.setItem(url: streamURL, song: song)
+            } else {
+                self.avPlayer.replaceCurrentItem(with: nil)
+                self.markPlaybackFailed()
             }
         }
+    }
+
+    private func markPlaybackFailed() {
+        isPlaying = false
+        playbackFailed = true
+        nowPlayingBridge?.updatePlaybackState()
     }
 
     private func setItem(url: URL, song: Song) {
@@ -271,7 +291,7 @@ final class PlayerEngine {
                     if let error = item.error {
                         print("Player error: \(error.localizedDescription)")
                     }
-                    self.isPlaying = false
+                    self.markPlaybackFailed()
                 case .unknown:
                     break
                 @unknown default:
@@ -333,6 +353,16 @@ final class PlayerEngine {
                 // Only this player's own item ends a track here.
                 guard let self, let finished, finished === self.avPlayer.currentItem else { return }
                 self.handleTrackEnd()
+            }
+        }
+        // A stream that breaks off mid-song keeps its ready status and posts this instead.
+        breakObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime, object: nil, queue: .main
+        ) { [weak self] note in
+            let failed = note.object as? AVPlayerItem
+            MainActor.assumeIsolated {
+                guard let self, let failed, failed === self.avPlayer.currentItem else { return }
+                self.markPlaybackFailed()
             }
         }
     }

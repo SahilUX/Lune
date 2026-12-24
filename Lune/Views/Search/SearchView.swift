@@ -9,6 +9,14 @@ struct SearchView: View {
     @State private var query = ""
     @State private var result: SearchResult?
     @State private var isSearching = false
+    @State private var searchError: String?
+    /// Bumped by Try again to repeat the same search.
+    @State private var attempt = 0
+
+    private struct SearchKey: Hashable {
+        let query: String
+        let attempt: Int
+    }
 
     var body: some View {
         LibraryPage(title: "Search", subtitle: "Artists, albums and songs on your server") {
@@ -19,6 +27,10 @@ struct SearchView: View {
                                  systemImage: "magnifyingglass", title: "Search your library")
             } else if isSearching {
                 SkeletonRows(count: 6)
+            } else if let searchError {
+                LuneMessageView(title: "Couldn't search", message: searchError,
+                                systemImage: "exclamationmark.triangle",
+                                actionTitle: "Try again", actionIsPrimary: true) { attempt += 1 }
             } else if let result, !(result.artists.isEmpty && result.albums.isEmpty && result.songs.isEmpty) {
                 VStack(alignment: .leading, spacing: LuneMetric.groupSpacing) {
                     if !result.artists.isEmpty {
@@ -63,17 +75,25 @@ struct SearchView: View {
         #if DEBUG
         .onAppear { if let fixture = SnapshotState.current?.searchQuery { query = fixture } }
         #endif
-        .task(id: query) {
-            guard !query.isEmpty else { result = nil; isSearching = false; return }
+        .task(id: SearchKey(query: query, attempt: attempt)) {
+            guard !query.isEmpty else { result = nil; searchError = nil; isSearching = false; return }
             #if DEBUG
+            if SnapshotState.current == .searchError { searchError = "Could not connect to the server."; return }
             if SnapshotState.current != nil { result = SnapshotFixtures.search(query); return }
             #endif
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             isSearching = true
-            let found = try? await SubsonicClient.shared.search(query: query)
-            guard !Task.isCancelled else { return }
-            result = found
+            do {
+                let found = try await SubsonicClient.shared.search(query: query)
+                guard !Task.isCancelled else { return }
+                result = found
+                searchError = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                result = nil
+                searchError = error.localizedDescription
+            }
             isSearching = false
         }
     }

@@ -25,8 +25,9 @@ struct ArtistListView: View {
         }
     }
 
-    private var subtitle: String {
-        library.artists.count == 1 ? "1 artist" : "\(library.artists.count) artists"
+    private var subtitle: String? {
+        if library.error != nil && library.artists.isEmpty { return nil }
+        return library.artists.count == 1 ? "1 artist" : "\(library.artists.count) artists"
     }
 
     var body: some View {
@@ -47,6 +48,8 @@ struct ArtistListView: View {
         } content: {
             if artists.isEmpty && library.isLoading {
                 SkeletonRows(count: 8)
+            } else if library.artists.isEmpty, let error = library.error {
+                LibraryLoadErrorView(message: error)
             } else if artists.isEmpty {
                 LibraryEmptyLine(text: searchText.isEmpty ? "No artists on this server yet." : "No artists match that search.",
                                  systemImage: "music.mic", title: "No artists")
@@ -99,6 +102,8 @@ struct ArtistDetailView: View {
     let artist: Artist
     @Environment(DrawerModel.self) private var drawer
     @State private var loadedArtist: Artist?
+    @State private var loadError: String?
+    @State private var attempt = 0
     @State private var sortOrder = AlbumSortOrder.year
 
     private var displayArtist: Artist { loadedArtist ?? artist }
@@ -123,6 +128,10 @@ struct ArtistDetailView: View {
                     }
                 }
 
+                if let loadError, displayArtist.albums.isEmpty {
+                    LuneErrorBox(title: "Couldn't load this artist", message: loadError) { attempt += 1 }
+                }
+
                 LazyVGrid(columns: AlbumTile.columns, alignment: .leading, spacing: 28) {
                     ForEach(AlbumSortOrder.sorted(displayArtist.albums, by: sortOrder)) { album in
                         AlbumTile(album: album) { drawer.push(.album(album)) }
@@ -132,6 +141,13 @@ struct ArtistDetailView: View {
             .padding(.horizontal, LuneMetric.pagePadding)
             .padding(.bottom, 24)
         }
-        .task { loadedArtist = try? await SubsonicClient.shared.getArtist(id: artist.id) }
+        .task(id: attempt) {
+            do {
+                loadedArtist = try await SubsonicClient.shared.getArtist(id: artist.id)
+                loadError = nil
+            } catch {
+                if !Task.isCancelled { loadError = error.localizedDescription }
+            }
+        }
     }
 }

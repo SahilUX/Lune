@@ -7,6 +7,8 @@ struct AlbumDetailView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(DrawerModel.self) private var drawer
     @State private var loadedAlbum: Album?
+    @State private var loadError: String?
+    @State private var attempt = 0
 
     private var displayAlbum: Album { loadedAlbum ?? album }
     /// Disc/track order. Display, Play and Add to Queue all use this, so they agree.
@@ -66,6 +68,10 @@ struct AlbumDetailView: View {
                     Spacer(minLength: 0)
                 }
 
+                if let loadError, sortedSongs.isEmpty {
+                    LuneErrorBox(title: "Couldn't load this album", message: loadError) { attempt += 1 }
+                }
+
                 LazyVStack(spacing: 4) {
                     ForEach(sortedSongs) { song in
                         SongRow(song: song, showAlbum: false, collection: sortedSongs)
@@ -75,9 +81,12 @@ struct AlbumDetailView: View {
             .padding(.horizontal, LuneMetric.pagePadding)
             .padding(.bottom, 24)
         }
-        .task {
-            if let loaded = try? await SubsonicClient.shared.getAlbum(id: album.id) {
-                loadedAlbum = loaded
+        .task(id: attempt) {
+            do {
+                loadedAlbum = try await SubsonicClient.shared.getAlbum(id: album.id)
+                loadError = nil
+            } catch {
+                if !Task.isCancelled { loadError = error.localizedDescription }
             }
         }
     }
