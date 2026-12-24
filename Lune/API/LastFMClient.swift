@@ -40,6 +40,14 @@ actor LastFMClient {
         set { UserDefaults.standard.set(newValue, forKey: "lastfmUsername") }
     }
 
+    /// An account is connected, but Lune can't read its session, so nothing is scrobbled.
+    var needsSignIn: Bool {
+        #if DEBUG
+        if SnapshotMode.isActive { return false }
+        #endif
+        return !(username ?? "").isEmpty && sessionKey == nil
+    }
+
     var isAuthenticated: Bool {
         sessionKey != nil && username != nil
     }

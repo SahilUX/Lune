@@ -33,73 +33,240 @@ enum KeychainError: LocalizedError, CustomStringConvertible {
             return "Keychain read-back did not match the written value"
         }
     }
+
+    /// The build has no keychain access group, as when it is built without signing.
+    var isMissingEntitlement: Bool {
+        if case .unexpectedStatus(errSecMissingEntitlement) = self { return true }
+        return false
+    }
+
+    var isDuplicate: Bool {
+        if case .unexpectedStatus(errSecDuplicateItem) = self { return true }
+        return false
+    }
 }
 
-/// Generic-password items in the login keychain, service `com.sahil.lune`,
-/// one account per secret.
-///
-/// Lune is a non-sandboxed Developer ID app, so it uses the file-based login
-/// keychain, which needs no `keychain-access-groups` entitlement. Access is
-/// tied to the app's code signature through the item's ACL.
-enum KeychainStore {
-    static let service = "com.sahil.lune"
-    private static let log = Logger(subsystem: "com.sahil.lune", category: "Keychain")
+/// What a read found. `unreadable` is not `missing`: something is saved, but macOS or the
+/// user refused it, so the user has to sign in again.
+enum SecretRead: Equatable, Sendable {
+    case value(String)
+    case missing
+    case unreadable
+}
 
-    private static func baseQuery(_ secret: StoredSecret) -> [String: Any] {
-        [
+/// A place that holds secrets. Tests use one in memory.
+protocol SecretBackend: Sendable {
+    /// Nil when there is no item.
+    func read(_ secret: StoredSecret) throws -> String?
+    func add(_ value: String, for secret: StoredSecret) throws
+    /// False when there is no item to update.
+    func update(_ value: String, for secret: StoredSecret) throws -> Bool
+    /// Does nothing when there is no item.
+    func delete(_ secret: StoredSecret) throws
+}
+
+extension SecretBackend {
+    func write(_ value: String, for secret: StoredSecret) throws {
+        if try !update(value, for: secret) { try add(value, for: secret) }
+    }
+}
+
+/// Generic-password items, service `com.sahil.lune`, one account per secret.
+struct KeychainBackend: SecretBackend {
+    /// True for the data protection keychain, where access follows the team and app ID in the
+    /// `keychain-access-groups` entitlement. False for the file-based login keychain, where it
+    /// follows the signature of the build that created the item.
+    let usesDataProtection: Bool
+
+    private func query(_ secret: StoredSecret) -> [String: Any] {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
+            kSecAttrService as String: KeychainStore.service,
             kSecAttrAccount as String: secret.rawValue,
         ]
+        if usesDataProtection { query[kSecUseDataProtectionKeychain as String] = true }
+        return query
     }
 
-    /// Returns nil when the item is missing or can't be read.
-    static func get(_ secret: StoredSecret) -> String? {
-        #if DEBUG
-        if SnapshotMode.isActive { return nil }  // demo screenshots never touch the Keychain
-        #endif
-        var query = baseQuery(secret)
+    func read(_ secret: StoredSecret) throws -> String? {
+        var query = query(secret)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
-
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        switch status {
-        case errSecSuccess:
-            guard let data = result as? Data else { return nil }
-            return String(data: data, encoding: .utf8)
-        case errSecItemNotFound:
-            return nil
-        default:
-            log.error("Read of \(secret.rawValue, privacy: .public) failed: \(status)")
-            return nil
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw KeychainError.unexpectedStatus(status) }
+        guard let data = result as? Data, let value = String(data: data, encoding: .utf8) else {
+            throw KeychainError.unexpectedStatus(errSecDecode)
         }
+        return value
     }
 
-    static func set(_ value: String, for secret: StoredSecret) throws {
-        #if DEBUG
-        if SnapshotMode.isActive { return }
-        #endif
-        let data = Data(value.utf8)
-        let update: [String: Any] = [kSecValueData as String: data]
-        var status = SecItemUpdate(baseQuery(secret) as CFDictionary, update as CFDictionary)
-        if status == errSecItemNotFound {
-            var add = baseQuery(secret)
-            add[kSecValueData as String] = data
-            add[kSecAttrLabel as String] = "Lune (\(secret.rawValue))"
-            status = SecItemAdd(add as CFDictionary, nil)
-        }
+    func add(_ value: String, for secret: StoredSecret) throws {
+        var item = query(secret)
+        item[kSecValueData as String] = Data(value.utf8)
+        item[kSecAttrLabel as String] = "Lune (\(secret.rawValue))"
+        // Music keeps playing while the Mac is locked.
+        if usesDataProtection { item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock }
+        let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else { throw KeychainError.unexpectedStatus(status) }
     }
 
-    static func delete(_ secret: StoredSecret) throws {
-        #if DEBUG
-        if SnapshotMode.isActive { return }
-        #endif
-        let status = SecItemDelete(baseQuery(secret) as CFDictionary)
+    func update(_ value: String, for secret: StoredSecret) throws -> Bool {
+        let change = [kSecValueData as String: Data(value.utf8)]
+        let status = SecItemUpdate(query(secret) as CFDictionary, change as CFDictionary)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess else { throw KeychainError.unexpectedStatus(status) }
+        return true
+    }
+
+    func delete(_ secret: StoredSecret) throws {
+        let status = SecItemDelete(query(secret) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError.unexpectedStatus(status)
         }
+    }
+}
+
+/// Keeps secrets in the data protection keychain and brings over the ones that versions up to
+/// 1.1 saved in the login keychain. A copied item stays in the login keychain, so an older
+/// Lune still works. A build without a keychain access group uses the login keychain only.
+struct SecretVault: Sendable {
+    let current: any SecretBackend
+    let old: any SecretBackend
+    /// Old items macOS refused. Asking again would show its password prompt again, so each
+    /// is tried once per launch.
+    private let refused = OSAllocatedUnfairLock(initialState: Set<StoredSecret>())
+    private static let log = Logger(subsystem: "com.sahil.lune", category: "Keychain")
+    private static let movedKey = "dataProtectionSecrets"
+
+    init(current: any SecretBackend, old: any SecretBackend) {
+        self.current = current
+        self.old = old
+    }
+
+    func read(_ secret: StoredSecret, defaults: UserDefaults) -> SecretRead {
+        do {
+            if let value = try current.read(secret) { return .value(value) }
+        } catch let error as KeychainError where error.isMissingEntitlement {
+            return readOld(secret)
+        } catch {
+            Self.log.error("Read of \(secret.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            return .unreadable
+        }
+        // Without this, a secret the user removed would come back from its old copy.
+        guard !isMoved(secret, defaults) else { return .missing }
+        let found = readOld(secret)
+        if case .value(let value) = found { copy(value, for: secret, defaults: defaults) }
+        return found
+    }
+
+    func write(_ value: String, for secret: StoredSecret, defaults: UserDefaults) throws {
+        do {
+            try current.write(value, for: secret)
+        } catch let error as KeychainError where error.isMissingEntitlement {
+            try old.write(value, for: secret)
+            _ = refused.withLock { $0.remove(secret) }
+            return
+        }
+        guard try current.read(secret) == value else { throw KeychainError.readBackMismatch }
+        markMoved(secret, defaults)
+        // An older Lune reads the same server address, so it must not send it an outdated secret.
+        do {
+            _ = try old.update(value, for: secret)
+        } catch {
+            Self.log.error("Couldn't update the old \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// The user removed the secret (or it belongs to another server), so the old copy goes too.
+    func remove(_ secret: StoredSecret, defaults: UserDefaults) throws {
+        do {
+            try current.delete(secret)
+        } catch let error as KeychainError where error.isMissingEntitlement {
+            return try old.delete(secret)
+        }
+        markMoved(secret, defaults)
+        do {
+            try old.delete(secret)
+        } catch {
+            Self.log.error("Couldn't remove the old \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    // MARK: - Old items
+
+    private func readOld(_ secret: StoredSecret) -> SecretRead {
+        guard !refused.withLock({ $0.contains(secret) }) else { return .unreadable }
+        do {
+            guard let value = try old.read(secret) else { return .missing }
+            return .value(value)
+        } catch {
+            _ = refused.withLock { $0.insert(secret) }
+            Self.log.error("Read of the old \(secret.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            return .unreadable
+        }
+    }
+
+    /// Counts as moved only once the copy reads back. Until then the old item is used, and the
+    /// next read tries again.
+    private func copy(_ value: String, for secret: StoredSecret, defaults: UserDefaults) {
+        do {
+            do {
+                try current.add(value, for: secret)
+            } catch let error as KeychainError where error.isDuplicate {
+                // Written since the read above, so it is newer than the old item.
+            }
+            guard try current.read(secret) != nil else { throw KeychainError.readBackMismatch }
+            markMoved(secret, defaults)
+        } catch {
+            Self.log.error("Couldn't copy \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func isMoved(_ secret: StoredSecret, _ defaults: UserDefaults) -> Bool {
+        defaults.stringArray(forKey: Self.movedKey)?.contains(secret.rawValue) ?? false
+    }
+
+    private func markMoved(_ secret: StoredSecret, _ defaults: UserDefaults) {
+        let moved = Set(defaults.stringArray(forKey: Self.movedKey) ?? [])
+        guard !moved.contains(secret.rawValue) else { return }
+        defaults.set(moved.union([secret.rawValue]).sorted(), forKey: Self.movedKey)
+    }
+}
+
+/// The app's secrets.
+enum KeychainStore {
+    static let service = "com.sahil.lune"
+    private static let log = Logger(subsystem: "com.sahil.lune", category: "Keychain")
+    private static let vault = SecretVault(current: KeychainBackend(usesDataProtection: true),
+                                           old: KeychainBackend(usesDataProtection: false))
+
+    static func read(_ secret: StoredSecret, defaults: UserDefaults = .standard) -> SecretRead {
+        #if DEBUG
+        if SnapshotMode.isActive { return .missing }  // demo screenshots never touch the Keychain
+        #endif
+        return vault.read(secret, defaults: defaults)
+    }
+
+    /// Returns nil when the item is missing or can't be read.
+    static func get(_ secret: StoredSecret, defaults: UserDefaults = .standard) -> String? {
+        guard case .value(let value) = read(secret, defaults: defaults) else { return nil }
+        return value
+    }
+
+    static func set(_ value: String, for secret: StoredSecret, defaults: UserDefaults = .standard) throws {
+        #if DEBUG
+        if SnapshotMode.isActive { return }
+        #endif
+        try vault.write(value, for: secret, defaults: defaults)
+    }
+
+    static func delete(_ secret: StoredSecret, defaults: UserDefaults = .standard) throws {
+        #if DEBUG
+        if SnapshotMode.isActive { return }
+        #endif
+        try vault.remove(secret, defaults: defaults)
     }
 
     /// Moves any secret still in UserDefaults into the Keychain. The
@@ -116,10 +283,10 @@ enum KeychainStore {
             do {
                 // A defaults value can only be newer than the Keychain one
                 // (an older build wrote it), so it wins.
-                if get(secret) != legacy {
-                    try set(legacy, for: secret)
+                if get(secret, defaults: defaults) != legacy {
+                    try set(legacy, for: secret, defaults: defaults)
                 }
-                guard get(secret) == legacy else { throw KeychainError.readBackMismatch }
+                guard get(secret, defaults: defaults) == legacy else { throw KeychainError.readBackMismatch }
                 defaults.removeObject(forKey: secret.rawValue)
                 log.info("Migrated \(secret.rawValue, privacy: .public) to the Keychain")
             } catch {
@@ -131,7 +298,7 @@ enum KeychainStore {
     /// Keychain value, falling back to a UserDefaults copy that migration
     /// couldn't move yet.
     static func value(for secret: StoredSecret, defaults: UserDefaults = .standard) -> String? {
-        get(secret) ?? defaults.string(forKey: secret.rawValue)
+        get(secret, defaults: defaults) ?? defaults.string(forKey: secret.rawValue)
     }
 
     /// Stores a new value (or removes it when nil) and clears any legacy
@@ -139,9 +306,9 @@ enum KeychainStore {
     static func store(_ value: String?, for secret: StoredSecret, defaults: UserDefaults = .standard) {
         do {
             if let value, !value.isEmpty {
-                try set(value, for: secret)
+                try set(value, for: secret, defaults: defaults)
             } else {
-                try delete(secret)
+                try delete(secret, defaults: defaults)
             }
             defaults.removeObject(forKey: secret.rawValue)
         } catch {

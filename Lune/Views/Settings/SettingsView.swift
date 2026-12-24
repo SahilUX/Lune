@@ -31,6 +31,7 @@ struct SettingsView: View {
     @AppStorage("localBitrate") private var localBitrate = 0
     @AppStorage("remoteBitrate") private var remoteBitrate = 0
     @AppStorage("lastfmUsername") private var lastfmUsername = ""
+    @State private var lastfmNeedsSignIn = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -56,6 +57,7 @@ struct SettingsView: View {
             #endif
             cacheBytes = await TrackCache.shared.totalBytes()
         }
+        .task(id: path) { lastfmNeedsSignIn = await LastFMClient.shared.needsSignIn }
         #if DEBUG
         .onAppear {
             guard let scenario = SnapshotState.current else { return }
@@ -76,7 +78,7 @@ struct SettingsView: View {
                 row(.cache, icon: "internaldrive",
                     detail: "\(ByteCountFormatter.string(fromByteCount: cacheBytes, countStyle: .file)) stored")
                 row(.lastfm, icon: "dot.radiowaves.left.and.right",
-                    detail: lastfmUsername.isEmpty ? "Not connected" : "Connected as \(lastfmUsername)")
+                    detail: lastfmDetail)
             }
         }
     }
@@ -93,6 +95,11 @@ struct SettingsView: View {
         let host = [config.remoteURL, config.localURL].compactMap { $0 }.first { !$0.isEmpty }
             .flatMap { URL(string: $0)?.host() } ?? "Server"
         return "\(host) · \(config.username)"
+    }
+
+    private var lastfmDetail: String {
+        if lastfmUsername.isEmpty { return "Not connected" }
+        return lastfmNeedsSignIn ? "Sign in again" : "Connected as \(lastfmUsername)"
     }
 
     private var playbackDetail: String {
@@ -483,8 +490,9 @@ private struct LastFMSettingsPage: View {
     @State private var token = ""
     @State private var isWorking = false
     @State private var error: String?
+    @State private var needsSignIn = false
 
-    private var isConnected: Bool { !lastfmUsername.isEmpty }
+    private var isConnected: Bool { !lastfmUsername.isEmpty && !needsSignIn }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -503,6 +511,10 @@ private struct LastFMSettingsPage: View {
                 } else {
                     if let error {
                         LuneErrorBox(title: "Last.fm didn't connect", message: error)
+                            .padding(.bottom, 16)
+                    } else if needsSignIn {
+                        LuneErrorBox(title: "Sign in to Last.fm again",
+                                     message: "Lune couldn't read your saved session, so it isn't scrobbling.")
                             .padding(.bottom, 16)
                     }
                     switch step {
@@ -572,6 +584,7 @@ private struct LastFMSettingsPage: View {
                 }
             }
         }
+        .task { needsSignIn = await LastFMClient.shared.needsSignIn }
         #if DEBUG
         .onAppear {
             guard let scenario = SnapshotState.current else { return }
@@ -611,6 +624,7 @@ private struct LastFMSettingsPage: View {
         do {
             try await LastFMClient.shared.getSession(token: token)
             lastfmEnabled = true
+            needsSignIn = await LastFMClient.shared.needsSignIn
             step = .idle
             token = ""
         } catch {

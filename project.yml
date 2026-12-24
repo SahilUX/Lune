@@ -36,6 +36,8 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.sahil.lune
     info:
       path: Lune/Info.plist
       # The version lives here: `xcodegen generate` (run by scripts/release.sh) rewrites

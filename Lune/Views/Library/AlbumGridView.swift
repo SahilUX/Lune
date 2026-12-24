@@ -147,10 +147,18 @@ struct LibraryLoadErrorView: View {
     @Environment(LibraryStore.self) private var library
 
     var body: some View {
-        LuneMessageView(title: "Couldn't load your library", message: message,
-                        systemImage: "exclamationmark.triangle",
-                        actionTitle: "Try again", actionIsPrimary: true) {
-            Task { await library.loadLibrary() }
+        if library.needsSignIn {
+            LuneMessageView(title: "Sign in to your server again", message: message,
+                            systemImage: "key",
+                            actionTitle: "Open Settings", actionIsPrimary: true) {
+                AppRouter.shared.selection = .settings
+            }
+        } else {
+            LuneMessageView(title: "Couldn't load your library", message: message,
+                            systemImage: "exclamationmark.triangle",
+                            actionTitle: "Try again", actionIsPrimary: true) {
+                Task { await library.loadLibrary() }
+            }
         }
     }
 }

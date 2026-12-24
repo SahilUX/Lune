@@ -18,6 +18,8 @@ final class LibraryStore {
     var isLoading = false
     /// Why the last library load failed, in words for the user. Nil while loading and after a success.
     var error: String?
+    /// The saved server has no password or API key that Lune can read, so the user has to enter it again.
+    private(set) var needsSignIn = false
     private var loadTask: Task<Void, Never>?
 
     private static let log = Logger(subsystem: "com.sahil.lune", category: "LibraryStore")
@@ -73,7 +75,12 @@ final class LibraryStore {
                 defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
             }
         }
-        Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
+        let reload = needsSignIn
+        needsSignIn = false
+        Task {
+            await SubsonicClient.shared.configure(config: config, credential: credential)
+            if reload { await loadLibrary() }
+        }
     }
 
     private static func removeSecret(_ secret: StoredSecret) {
@@ -111,6 +118,9 @@ final class LibraryStore {
               let config = try? JSONDecoder().decode(ServerConfig.self, from: data) else { return }
         serverConfig = config
         let credential = Self.credential(for: config)
+        switch credential {
+        case .password(let secret), .apiKey(let secret): needsSignIn = secret.isEmpty
+        }
         Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
     }
 
@@ -122,7 +132,12 @@ final class LibraryStore {
         #if DEBUG
         if SnapshotMode.isActive { return }  // fixtures are set by the snapshot driver
         #endif
-        guard serverConfig != nil else { return }
+        guard let serverConfig else { return }
+        guard !needsSignIn else {
+            let secret = serverConfig.signInMethod == .apiKey ? "API key" : "password"
+            error = "Lune couldn't read your saved \(secret). In Settings > Server, enter it and choose Save."
+            return
+        }
         loadTask?.cancel()
         let task = Task { await performLoad() }
         loadTask = task

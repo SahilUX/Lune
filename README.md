@@ -151,6 +151,7 @@ Before the first run you need:
 
 - A **Developer ID Application** certificate for team `627Y9R25T5` in the login keychain.
 - A notarytool profile: `xcrun notarytool store-credentials lune-notary --team-id 627Y9R25T5` (set `NOTARY_PROFILE` to use another name).
+- Provisioning profiles for `com.sahil.lune`, because the keychain access group entitlement needs one. Xcode makes and downloads them during the build when an Apple account for the team is signed in under Xcode > Settings > Accounts.
 - `Lune/Config/Secrets.swift` with real Last.fm keys. The script warns if it still has the template placeholders.
 
 ## License

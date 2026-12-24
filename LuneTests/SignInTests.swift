@@ -1,3 +1,4 @@
+import Security
 import XCTest
 
 /// How requests are signed and what the user reads when a server refuses the sign-in.
@@ -85,5 +86,130 @@ final class SignInTests: XCTestCase {
         let offline = LastFMLoadErrorView(error: URLError(.notConnectedToInternet)) {}
         XCTAssertEqual(offline.title, "Couldn't load from Last.fm")
         XCTAssertFalse(offline.detail.isEmpty)
+    }
+}
+
+/// A keychain in memory, with the refusals the real ones give.
+private final class FakeKeychain: SecretBackend, @unchecked Sendable {
+    var items: [StoredSecret: String] = [:]
+    var failure: OSStatus?
+    var losesWrites = false
+    private(set) var reads = 0
+
+    private func check() throws {
+        if let failure { throw KeychainError.unexpectedStatus(failure) }
+    }
+    func read(_ secret: StoredSecret) throws -> String? {
+        reads += 1
+        try check()
+        return items[secret]
+    }
+    func add(_ value: String, for secret: StoredSecret) throws {
+        try check()
+        guard items[secret] == nil else { throw KeychainError.unexpectedStatus(errSecDuplicateItem) }
+        if !losesWrites { items[secret] = value }
+    }
+    func update(_ value: String, for secret: StoredSecret) throws -> Bool {
+        try check()
+        guard items[secret] != nil else { return false }
+        items[secret] = value
+        return true
+    }
+    func delete(_ secret: StoredSecret) throws {
+        try check()
+        items[secret] = nil
+    }
+}
+
+/// Moving the login from the login keychain to the data protection keychain.
+final class SecretVaultTests: XCTestCase {
+    private let suite = "SecretVaultTests-\(UUID().uuidString)"
+    private var current = FakeKeychain()
+    private var old = FakeKeychain()
+
+    override func setUp() {
+        current = FakeKeychain()
+        old = FakeKeychain()
+    }
+
+    override func tearDown() {
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
+
+    private func makeVault() -> SecretVault { SecretVault(current: current, old: old) }
+    private func makeDefaults() throws -> UserDefaults { try XCTUnwrap(UserDefaults(suiteName: suite)) }
+
+    func testOldLoginIsCopiedAndKept() throws {
+        let defaults = try makeDefaults()
+        old.items[.serverPassword] = "secret"
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("secret"))
+        XCTAssertEqual(current.items[.serverPassword], "secret")
+        XCTAssertEqual(old.items[.serverPassword], "secret")
+        // The next launch doesn't touch the old item, so macOS has nothing to ask about.
+        let before = old.reads
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("secret"))
+        XCTAssertEqual(old.reads, before)
+    }
+
+    func testRefusedOldLoginIsReportedAndAskedForOncePerLaunch() throws {
+        let defaults = try makeDefaults()
+        old.failure = errSecAuthFailed
+        let vault = makeVault()
+        XCTAssertEqual(vault.read(.serverPassword, defaults: defaults), .unreadable)
+        XCTAssertEqual(vault.read(.serverPassword, defaults: defaults), .unreadable)
+        XCTAssertEqual(old.reads, 1)
+        // Signing in again fixes it, even though the old item still can't be changed.
+        try vault.write("new", for: .serverPassword, defaults: defaults)
+        XCTAssertEqual(vault.read(.serverPassword, defaults: defaults), .value("new"))
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("new"))
+    }
+
+    func testCopyThatDoesNotReadBackIsTriedAgain() throws {
+        let defaults = try makeDefaults()
+        old.items[.serverPassword] = "secret"
+        current.losesWrites = true
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("secret"))
+        XCTAssertThrowsError(try makeVault().write("new", for: .serverPassword, defaults: defaults))
+        XCTAssertEqual(old.items[.serverPassword], "secret")
+        current.losesWrites = false
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("secret"))
+        XCTAssertEqual(current.items[.serverPassword], "secret")
+    }
+
+    func testNewLoginReplacesBothCopies() throws {
+        let defaults = try makeDefaults()
+        old.items[.serverPassword] = "secret"
+        try makeVault().write("new", for: .serverPassword, defaults: defaults)
+        XCTAssertEqual(current.items[.serverPassword], "new")
+        XCTAssertEqual(old.items[.serverPassword], "new")
+    }
+
+    func testRemovedLoginDoesNotComeBackFromTheOldCopy() throws {
+        let defaults = try makeDefaults()
+        old.items[.lastfmSessionKey] = "session"
+        old.failure = errSecInvalidOwnerEdit
+        try makeVault().remove(.lastfmSessionKey, defaults: defaults)
+        old.failure = nil
+        XCTAssertEqual(old.items[.lastfmSessionKey], "session")
+        XCTAssertEqual(makeVault().read(.lastfmSessionKey, defaults: defaults), .missing)
+    }
+
+    func testUnsignedBuildUsesTheLoginKeychain() throws {
+        let defaults = try makeDefaults()
+        current.failure = errSecMissingEntitlement
+        let vault = makeVault()
+        XCTAssertEqual(vault.read(.serverAPIKey, defaults: defaults), .missing)
+        try vault.write("key", for: .serverAPIKey, defaults: defaults)
+        XCTAssertEqual(old.items[.serverAPIKey], "key")
+        XCTAssertEqual(vault.read(.serverAPIKey, defaults: defaults), .value("key"))
+        try vault.remove(.serverAPIKey, defaults: defaults)
+        XCTAssertEqual(vault.read(.serverAPIKey, defaults: defaults), .missing)
+    }
+
+    func testCurrentKeychainFailureIsNotMistakenForNoLogin() throws {
+        let defaults = try makeDefaults()
+        current.failure = errSecInteractionNotAllowed
+        old.items[.serverPassword] = "outdated"
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .unreadable)
     }
 }

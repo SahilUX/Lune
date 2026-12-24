@@ -30,6 +30,7 @@ struct ContentView: View {
     @State private var showFullPlayer = false
     @State private var maxWindowSize = ScreenLimits.maxWindowSize
     @State private var drawer = DrawerModel()
+    @State private var asksForLastFMSignIn = false
 
     var body: some View {
         Group {
@@ -189,6 +190,16 @@ struct ContentView: View {
         .onChange(of: drawer.root) { _, root in
             guard case .playlist(let id)? = router.selection, root != .playlist(id) else { return }
             router.selection = collectionItem
+        }
+        .task {
+            guard UserDefaults.standard.bool(forKey: "lastfmEnabled") else { return }
+            asksForLastFMSignIn = await LastFMClient.shared.needsSignIn
+        }
+        .alert("Sign in to Last.fm again", isPresented: $asksForLastFMSignIn) {
+            Button("Open Settings") { router.selection = .settings }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("Lune couldn't read your saved Last.fm session, so it isn't scrobbling. Sign in again in Settings > Last.fm.")
         }
         // Hidden behind a player overlay: out of the keyboard loop and the accessibility tree.
         .disabled(isPlayerOverlayShown)

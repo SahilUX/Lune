@@ -44,7 +44,7 @@ echo "==> Archiving"
 xcodebuild archive \
   -project Lune.xcodeproj -scheme Lune -configuration Release \
   -archivePath "$ARCHIVE" -destination "generic/platform=macOS" \
-  -quiet
+  -allowProvisioningUpdates -quiet
 
 echo "==> Exporting (Developer ID)"
 xcodebuild -exportArchive \
@@ -59,6 +59,17 @@ OUT="$HOME/Downloads/Lune-$VERSION"
 echo "==> Lune $VERSION ($BUILDNUM)"
 
 codesign --verify --deep --strict "$APP"
+
+# Without a profile that allows its keychain access group, macOS won't open the app.
+if [ ! -f "$APP/Contents/embedded.provisionprofile" ]; then
+  echo "The exported app has no embedded provisioning profile." >&2
+  exit 1
+fi
+ENTITLEMENTS=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)
+if [[ "$ENTITLEMENTS" != *"<string>$TEAM_ID.com.sahil.lune</string>"* ]]; then
+  echo "The exported app is missing its keychain access group." >&2
+  exit 1
+fi
 
 # Pick the Developer ID identity by team, and fail unless exactly one matches.
 IDENTITIES=$(security find-identity -v -p codesigning \
