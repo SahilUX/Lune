@@ -14,7 +14,7 @@ struct NowPlayingBar: View {
 
     private var secondLine: String {
         guard let song = player.currentSong else { return "Choose a song, or press Play to shuffle everything." }
-        if player.playbackFailed { return "Couldn't play this song. Press Play to try again." }
+        if player.playbackFailed { return "Can't play this song" }
         return "\(song.artist) · \(song.album)"
     }
 
