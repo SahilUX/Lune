@@ -96,32 +96,35 @@ private final class FakeKeychain: SecretBackend, @unchecked Sendable {
     var failure: OSStatus?
     var losesWrites = false
     var garblesWrites = false
-    /// What macOS does without the entitlement: reads find nothing, and only adding fails.
-    var refusesNewItems = false
+    /// What macOS does without the entitlement: reads find nothing, and every change fails.
+    var lacksEntitlement = false
     private(set) var reads = 0
 
     private func check() throws {
         if let failure { throw KeychainError.unexpectedStatus(failure) }
     }
+    private func checkChange() throws {
+        try check()
+        if lacksEntitlement { throw KeychainError.unexpectedStatus(errSecMissingEntitlement) }
+    }
     func read(_ secret: StoredSecret) throws -> String? {
         reads += 1
         try check()
-        return items[secret]
+        return lacksEntitlement ? nil : items[secret]
     }
     func add(_ value: String, for secret: StoredSecret) throws {
-        try check()
-        if refusesNewItems { throw KeychainError.unexpectedStatus(errSecMissingEntitlement) }
+        try checkChange()
         guard items[secret] == nil else { throw KeychainError.unexpectedStatus(errSecDuplicateItem) }
         if !losesWrites { items[secret] = garblesWrites ? value + "?" : value }
     }
     func update(_ value: String, for secret: StoredSecret) throws -> Bool {
-        try check()
+        try checkChange()
         guard items[secret] != nil else { return false }
         items[secret] = value
         return true
     }
     func delete(_ secret: StoredSecret) throws {
-        try check()
+        try checkChange()
         items[secret] = nil
     }
 }
@@ -233,16 +236,15 @@ final class SecretVaultTests: XCTestCase {
         XCTAssertEqual(vault.read(.serverAPIKey, defaults: defaults), .missing)
     }
 
-    func testUnsignedBuildKeepsALoginSavedAgainAfterItWasRemoved() throws {
+    func testUnsignedBuildUsesALoginSavedAfterASignedBuildRemovedIt() throws {
         let defaults = try makeDefaults()
-        current.refusesNewItems = true
-        let vault = makeVault()
-        try vault.write("first", for: .lastfmSessionKey, defaults: defaults)
-        try vault.remove(.lastfmSessionKey, defaults: defaults)
-        XCTAssertEqual(vault.read(.lastfmSessionKey, defaults: defaults), .missing)
-        try vault.write("second", for: .lastfmSessionKey, defaults: defaults)
-        XCTAssertEqual(vault.read(.lastfmSessionKey, defaults: defaults), .value("second"))
+        try makeVault().write("first", for: .lastfmSessionKey, defaults: defaults)
+        try makeVault().remove(.lastfmSessionKey, defaults: defaults)
+        current.lacksEntitlement = true
+        XCTAssertEqual(makeVault().read(.lastfmSessionKey, defaults: defaults), .missing)
+        try makeVault().write("second", for: .lastfmSessionKey, defaults: defaults)
         XCTAssertEqual(makeVault().read(.lastfmSessionKey, defaults: defaults), .value("second"))
+        XCTAssertEqual(old.items[.lastfmSessionKey], "second")
     }
 
     func testCurrentKeychainFailureIsNotMistakenForNoLogin() throws {

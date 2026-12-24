@@ -175,8 +175,8 @@ struct SecretVault: Sendable {
         } catch let error as KeychainError where error.isMissingEntitlement {
             try old.write(value, for: secret)
             _ = refused.withLock { $0.remove(secret) }
-            // A read without the entitlement can say "not found" instead of failing, and then
-            // only this mark keeps the item just written from being used.
+            // Without the entitlement a read says "not found" instead of failing. A mark left by
+            // a signed build would then hide the item just written.
             unmarkMoved(secret, defaults)
             return
         }
