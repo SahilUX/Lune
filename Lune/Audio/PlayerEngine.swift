@@ -44,6 +44,7 @@ final class PlayerEngine {
 
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
+    private var breakObserver: NSObjectProtocol?
     private var statusObserver: NSKeyValueObservation?
     private var rateObserver: NSKeyValueObservation?
     var nowPlayingBridge: NowPlayingBridge?
@@ -251,9 +252,16 @@ final class PlayerEngine {
             } else if let streamURL = try? SubsonicClient.shared.streamURL(songId: song.id) {
                 self.setItem(url: streamURL, song: song)
             } else {
-                self.playbackFailed = true
+                self.avPlayer.replaceCurrentItem(with: nil)
+                self.markPlaybackFailed()
             }
         }
+    }
+
+    private func markPlaybackFailed() {
+        isPlaying = false
+        playbackFailed = true
+        nowPlayingBridge?.updatePlaybackState()
     }
 
     private func setItem(url: URL, song: Song) {
@@ -283,9 +291,7 @@ final class PlayerEngine {
                     if let error = item.error {
                         print("Player error: \(error.localizedDescription)")
                     }
-                    self.isPlaying = false
-                    self.playbackFailed = true
-                    self.nowPlayingBridge?.updatePlaybackState()
+                    self.markPlaybackFailed()
                 case .unknown:
                     break
                 @unknown default:
@@ -347,6 +353,16 @@ final class PlayerEngine {
                 // Only this player's own item ends a track here.
                 guard let self, let finished, finished === self.avPlayer.currentItem else { return }
                 self.handleTrackEnd()
+            }
+        }
+        // A stream that breaks off mid-song keeps its ready status and posts this instead.
+        breakObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime, object: nil, queue: .main
+        ) { [weak self] note in
+            let failed = note.object as? AVPlayerItem
+            MainActor.assumeIsolated {
+                guard let self, let failed, failed === self.avPlayer.currentItem else { return }
+                self.markPlaybackFailed()
             }
         }
     }

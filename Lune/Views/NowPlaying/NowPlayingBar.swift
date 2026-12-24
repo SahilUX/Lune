@@ -9,7 +9,7 @@ struct NowPlayingBar: View {
 
     private var lyricsSnippet: String? {
         if player.playbackFailed { return nil }
-        player.currentLyrics?.snippet(at: player.currentTime)
+        return player.currentLyrics?.snippet(at: player.currentTime)
     }
 
     private var secondLine: String {

@@ -182,7 +182,9 @@ struct FavoritesView: View {
                         .disabled(songs.isEmpty)
                     }
                 } content: {
-                    if songs.isEmpty {
+                    if library.starredSongs.isEmpty {
+                        SkeletonRows(count: 8)
+                    } else if songs.isEmpty {
                         LibraryEmptyLine(text: "No favorites match that search.",
                                  systemImage: "heart", title: "No favorites")
                     } else {
