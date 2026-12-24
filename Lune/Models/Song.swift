@@ -20,11 +20,42 @@ struct Song: Identifiable, Codable, Hashable {
     let bitRate: Int?
     let size: Int64?
     var isStarred: Bool
+    /// OpenSubsonic loudness tags. Nil when the server or the file has none.
+    var replayGain: ReplayGain? = nil
 
     var formattedDuration: String {
         let m = duration / 60
         let s = duration % 60
         return String(format: "%d:%02d", m, s)
+    }
+}
+
+/// Loudness data for a song: gains in dB, peaks as linear sample values (1.0 is full scale).
+struct ReplayGain: Codable, Hashable {
+    var trackGain: Double?
+    var albumGain: Double?
+    var trackPeak: Double?
+    var albumPeak: Double?
+}
+
+/// The Volume levelling setting, stored in UserDefaults under `storageKey`.
+enum ReplayGainMode: String, CaseIterable, Sendable {
+    case off, track, album
+
+    static let storageKey = "replayGainMode"
+
+    /// What to multiply the volume by: 1 when off or untagged, and never above 1, because
+    /// `AVPlayer.volume` can only turn a song down. When the wanted gain is missing, the other is used.
+    func scale(for gain: ReplayGain?) -> Float {
+        guard let gain else { return 1 }
+        let decibels: Double?
+        switch self {
+        case .off: return 1
+        case .track: decibels = gain.trackGain ?? gain.albumGain
+        case .album: decibels = gain.albumGain ?? gain.trackGain
+        }
+        guard let decibels, decibels.isFinite else { return 1 }
+        return Float(min(1, pow(10, decibels / 20)))
     }
 }
 
