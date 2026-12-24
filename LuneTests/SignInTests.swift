@@ -53,6 +53,7 @@ final class SignInTests: XCTestCase {
         XCTAssertEqual(try method(#"{"username":"a","authMethod":7}"#), .password)
     }
 
+    @MainActor
     func testUnencryptedAddressWarning() {
         for address in ["http://192.168.1.10:4533", "HTTP://nas.local", "  http://music.example.com/ ", "http://[fe80::1]:4533"] {
             XCTAssertTrue(PlainHTTPNote.isUnencrypted(address), address)
