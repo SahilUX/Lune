@@ -2,7 +2,7 @@
 
 A native macOS music client for Navidrome and other Subsonic servers, with Last.fm scrobbling. Swift 6, SwiftUI, macOS 14+. The Xcode project is `Lune.xcodeproj`, generated from `project.yml` with XcodeGen and committed. Everything is in one app target, `Lune`; there are no third-party dependencies.
 
-See `README.md` for features and setup, `DESIGN.md` for the UI reference, and `PRD.md` and `BRD.md` for the requirements (parts of `HANDOFF.md`, `PRD.md` and `BRD.md` predate the 1.0 release).
+See `README.md` for features and setup, `DESIGN.md` for the UI reference, and `PRD.md` and `BRD.md` for the requirements (parts of `PRD.md` and `BRD.md` predate the 1.0 release).
 
 ## Layout
 

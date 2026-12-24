@@ -383,6 +383,7 @@ Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key i
 | Toggle Queue | ⌘U |
 | Search | ⌘F |
 | Now Playing | ⌘L |
+| Full-screen player | F |
 | Star current track | ⌘D |
 | Sidebar destinations | ⌘1 to ⌘7 |
 | Back | ⌘[ |
