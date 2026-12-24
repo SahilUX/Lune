@@ -226,7 +226,7 @@ final class SecretVaultTests: XCTestCase {
 
     func testUnsignedBuildUsesTheLoginKeychain() throws {
         let defaults = try makeDefaults()
-        current.failure = errSecMissingEntitlement
+        current.lacksEntitlement = true
         let vault = makeVault()
         XCTAssertEqual(vault.read(.serverAPIKey, defaults: defaults), .missing)
         try vault.write("key", for: .serverAPIKey, defaults: defaults)

@@ -151,7 +151,7 @@ Before the first run you need:
 
 - A **Developer ID Application** certificate for team `627Y9R25T5` in the login keychain.
 - A notarytool profile: `xcrun notarytool store-credentials lune-notary --team-id 627Y9R25T5` (set `NOTARY_PROFILE` to use another name).
-- A **Developer ID** provisioning profile for `com.sahil.lune` named `Lune Developer ID`, because the keychain access group entitlement needs one. Make it on the Apple Developer website from the certificate above, and double-click the download to install it. When the certificate is renewed, make the profile again.
+- A **Developer ID** provisioning profile for `com.sahil.lune` named `Lune Developer ID`, because the keychain access group entitlement needs one. Make it on the Apple Developer website from the certificate above, and double-click the download to install it. When the certificate is renewed, make the profile again. The script stops before building if the profile is missing or has expired.
 - `Lune/Config/Secrets.swift` with real Last.fm keys. The script warns if it still has the template placeholders.
 
 ## License

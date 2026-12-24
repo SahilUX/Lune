@@ -17,6 +17,7 @@ cd "$(dirname "$0")/.."
 ROOT=$PWD
 NOTARY_PROFILE=${NOTARY_PROFILE:-lune-notary}
 TEAM_ID=627Y9R25T5
+PROFILE_NAME="Lune Developer ID"
 BUILD="$ROOT/build/release"
 ARCHIVE="$BUILD/Lune.xcarchive"
 EXPORT="$BUILD/export"
@@ -35,6 +36,33 @@ for name in apiKey apiSecret; do
   esac
 done
 
+# The keychain access group needs this profile. Stop here if it's missing, before anything is
+# built or signed.
+profile_installed() {
+  local file plist now
+  plist=$(mktemp)
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  for file in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"/*.provisionprofile \
+              "$HOME/Library/MobileDevice/Provisioning Profiles"/*.provisionprofile; do
+    [ -f "$file" ] || continue
+    security cms -D -i "$file" -o "$plist" 2>/dev/null || continue
+    [ "$(plutil -extract Name raw "$plist" 2>/dev/null)" = "$PROFILE_NAME" ] || continue
+    [ "$(plutil -extract TeamIdentifier.0 raw "$plist" 2>/dev/null)" = "$TEAM_ID" ] || continue
+    # Both are UTC in the same format, so they compare as text.
+    if [[ "$(plutil -extract ExpirationDate raw "$plist" 2>/dev/null)" > "$now" ]]; then
+      rm -f "$plist"
+      return 0
+    fi
+  done
+  rm -f "$plist"
+  return 1
+}
+if ! profile_installed; then
+  echo "No valid provisioning profile named \"$PROFILE_NAME\" is installed, so nothing was built." >&2
+  echo "README.md, \"Releasing\", says how to make it." >&2
+  exit 1
+fi
+
 rm -rf "$BUILD"
 mkdir -p "$BUILD"
 
@@ -46,7 +74,7 @@ xcodebuild archive \
   -project Lune.xcodeproj -scheme Lune -configuration Release \
   -archivePath "$ARCHIVE" -destination "generic/platform=macOS" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" \
-  PROVISIONING_PROFILE_SPECIFIER="Lune Developer ID" -quiet
+  PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" -quiet
 
 echo "==> Exporting (Developer ID)"
 xcodebuild -exportArchive \
