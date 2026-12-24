@@ -156,7 +156,7 @@ Before the first run you need:
 
 ### TestFlight
 
-`scripts/testflight.sh <build-number>` builds and checks a Mac App Store package for internal testers, and uploads nothing. The build number must be higher than the last uploaded one. Add `--upload` to send it to App Store Connect. The export is marked TestFlight Internal Only, so the build can't go to external testers or the App Store. These builds define `APP_STORE`, which leaves out the "Support my work" row.
+`scripts/testflight.sh <build-number>` builds and checks a Mac App Store package for internal testers, and uploads nothing. The build number must be higher than the last uploaded one. Add `--upload` to send it to App Store Connect. The export is marked TestFlight Internal Only, so the build can't go to external testers or the App Store. Upload with the script only: the mark may not travel with a package that you upload by hand. These builds define `APP_STORE`, which leaves out the "Support my work" row.
 
 It needs, besides `Lune/Config/Secrets.swift`:
 

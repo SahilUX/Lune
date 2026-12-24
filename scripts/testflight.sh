@@ -21,7 +21,7 @@ case "$UPLOAD" in
   "") ;;
   --upload)
     [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_ID:-}" ] || fail "Set ASC_KEY_ID and ASC_ISSUER_ID to upload."
-    [ -f "${ASC_KEY_PATH:-}" ] || fail "ASC_KEY_PATH isn't a file." ;;
+    [[ "${ASC_KEY_PATH:-}" = /* && -f "$ASC_KEY_PATH" ]] || fail "ASC_KEY_PATH must be the full path of the key file." ;;
   *) fail "Unknown option: $UPLOAD" ;;
 esac
 
@@ -72,7 +72,7 @@ codesign --verify --deep --strict "$APP"
 [ -f "$APP/Contents/embedded.provisionprofile" ] || fail "The app has no embedded provisioning profile."
 
 ENTITLEMENTS="$BUILD/entitlements.plist"
-codesign -d --entitlements - --xml "$APP" >"$ENTITLEMENTS" 2>/dev/null
+codesign -d --entitlements - --xml "$APP" >"$ENTITLEMENTS" 2>/dev/null || fail "Couldn't read the app's entitlements."
 expect() { # <file> <key> <value>
   local found
   found=$(/usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null || true)
