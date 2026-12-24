@@ -40,6 +40,14 @@ enum KeychainError: LocalizedError, CustomStringConvertible {
         return false
     }
 
+    /// The user, or macOS for them, said no. Other failures, such as a locked keychain, can pass.
+    var isRefusal: Bool {
+        switch self {
+        case .unexpectedStatus(errSecAuthFailed), .unexpectedStatus(errSecUserCanceled): true
+        default: false
+        }
+    }
+
     var isDuplicate: Bool {
         if case .unexpectedStatus(errSecDuplicateItem) = self { return true }
         return false
@@ -198,7 +206,9 @@ struct SecretVault: Sendable {
             guard let value = try old.read(secret) else { return .missing }
             return .value(value)
         } catch {
-            _ = refused.withLock { $0.insert(secret) }
+            if let error = error as? KeychainError, error.isRefusal {
+                _ = refused.withLock { $0.insert(secret) }
+            }
             Self.log.error("Read of the old \(secret.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .public)")
             return .unreadable
         }
@@ -214,7 +224,10 @@ struct SecretVault: Sendable {
             } catch let error as KeychainError where error.isDuplicate {
                 expected = nil  // Written since the read above, so it is newer than the old item.
             }
-            guard let copied = try current.read(secret), expected == nil || copied == expected else {
+            guard let copied = try current.read(secret) else { throw KeychainError.readBackMismatch }
+            if let expected, copied != expected {
+                // Left there, the next read would use it instead of the old item.
+                try current.delete(secret)
                 throw KeychainError.readBackMismatch
             }
             markMoved(secret, defaults)

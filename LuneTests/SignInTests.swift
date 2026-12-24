@@ -95,6 +95,7 @@ private final class FakeKeychain: SecretBackend, @unchecked Sendable {
     var items: [StoredSecret: String] = [:]
     var failure: OSStatus?
     var losesWrites = false
+    var garblesWrites = false
     private(set) var reads = 0
 
     private func check() throws {
@@ -108,7 +109,7 @@ private final class FakeKeychain: SecretBackend, @unchecked Sendable {
     func add(_ value: String, for secret: StoredSecret) throws {
         try check()
         guard items[secret] == nil else { throw KeychainError.unexpectedStatus(errSecDuplicateItem) }
-        if !losesWrites { items[secret] = value }
+        if !losesWrites { items[secret] = garblesWrites ? value + "?" : value }
     }
     func update(_ value: String, for secret: StoredSecret) throws -> Bool {
         try check()
@@ -175,6 +176,27 @@ final class SecretVaultTests: XCTestCase {
         current.losesWrites = false
         XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("secret"))
         XCTAssertEqual(current.items[.serverPassword], "secret")
+    }
+
+    func testGarbledCopyIsDroppedAndTriedAgain() throws {
+        let defaults = try makeDefaults()
+        old.items[.serverPassword] = "secret"
+        current.garblesWrites = true
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("secret"))
+        XCTAssertNil(current.items[.serverPassword])
+        current.garblesWrites = false
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("secret"))
+        XCTAssertEqual(current.items[.serverPassword], "secret")
+    }
+
+    func testLockedOldKeychainIsTriedAgain() throws {
+        let defaults = try makeDefaults()
+        old.items[.serverPassword] = "secret"
+        old.failure = errSecInteractionNotAllowed
+        let vault = makeVault()
+        XCTAssertEqual(vault.read(.serverPassword, defaults: defaults), .unreadable)
+        old.failure = nil
+        XCTAssertEqual(vault.read(.serverPassword, defaults: defaults), .value("secret"))
     }
 
     func testNewLoginLeavesTheOldCopyAlone() throws {
