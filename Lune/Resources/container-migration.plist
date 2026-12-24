@@ -5,6 +5,7 @@
 	<key>Move</key>
 	<array>
 		<string>${ApplicationSupport}/Lune</string>
+		<string>${Caches}/${BundleId}</string>
 	</array>
 </dict>
 </plist>

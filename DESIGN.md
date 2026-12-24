@@ -369,8 +369,10 @@ Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key i
 
 Lune runs in the App Sandbox, so its settings and caches live in `~/Library/Containers/com.sahil.lune`. The first time
 a sandboxed Lune opens, macOS creates that folder and brings over what an earlier version left: the settings file by
-itself, and the caches in `~/Library/Application Support/Lune` because `Lune/Resources/container-migration.plist` lists
-them. macOS does this once and it doesn't run in reverse: an older, unsandboxed Lune doesn't look in the container.
+itself, and the folders `Lune/Resources/container-migration.plist` lists: the caches in
+`~/Library/Application Support/Lune`, and the system's URL cache in `~/Library/Caches/com.sahil.lune`. The URL cache can
+hold signed request URLs from old versions, and Lune empties it at launch, which it can only do inside the container.
+macOS does this once and it doesn't run in reverse: an older, unsandboxed Lune doesn't look in the container.
 
 ---
 
