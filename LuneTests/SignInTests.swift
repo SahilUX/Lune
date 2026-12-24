@@ -78,7 +78,7 @@ final class SignInTests: XCTestCase {
     /// Last.fm's own refusal shows its words; anything else reads as a failed load.
     @MainActor
     func testLastFMFailureMessages() {
-        let refused = LastFMLoadErrorView(error: LastFMError.apiError(29, "Pro account needed")) {}
+        let refused = LastFMLoadErrorView(error: LastFMError.apiError(code: 29, message: "Pro account needed")) {}
         XCTAssertEqual(refused.title, "Last.fm stats are unavailable right now")
         XCTAssertEqual(refused.detail, "Pro account needed")
         let offline = LastFMLoadErrorView(error: URLError(.notConnectedToInternet)) {}
