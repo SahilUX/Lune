@@ -33,7 +33,7 @@ Xcode builds only run on macOS. The commands below are for a Mac with Xcode (`pr
 
    Verified 2026-12-20 with Xcode 27.3: 17 tests, `TEST SUCCEEDED`. The tests are XCTest, in `LuneTests/`. The target is not hosted by the app, because a hosted run would launch Lune with the real settings and Keychain. It compiles the app's Swift sources (all but `Lune/App/LuneApp.swift`) into the test bundle, so tests use app types directly, without `@testable import Lune`. Tests must not touch the network, the Keychain or the shared singletons. They don't cover the UI, so also check a change by using the app against a Navidrome server.
 
-If you change `project.yml`, or add, move or remove a source, test or fixture file, run `xcodegen generate` and commit the regenerated `Lune.xcodeproj` and `Lune/Info.plist`. The app version (`CFBundleShortVersionString`, `CFBundleVersion`) is set in `project.yml`; editing the plist alone gets reset. Verified 2026-12-20 with XcodeGen 2.46.0.
+If you change `project.yml`, or add, move or remove a source, test or fixture file, run `xcodegen generate` and commit the regenerated `Lune.xcodeproj` and `Lune/Info.plist`. The app version (`CFBundleShortVersionString`) and build number (`CURRENT_PROJECT_VERSION`) are set in `project.yml`; editing the plist alone gets reset. Verified 2026-12-20 with XcodeGen 2.46.0.
 
 ## Conventions
 
@@ -48,3 +48,5 @@ If you change `project.yml`, or add, move or remove a source, test or fixture fi
 ## Releasing
 
 `scripts/release.sh` builds a signed, notarized Developer ID DMG; `README.md` ("Releasing") has the steps and prerequisites. It needs the maintainer's signing certificate and notarytool profile, so it only runs on the maintainer's Mac.
+
+`scripts/testflight.sh` builds a package for internal TestFlight testers, with the same limits. It uploads only with `--upload`.

@@ -154,6 +154,16 @@ Before the first run you need:
 - A **Developer ID** provisioning profile for `com.sahil.lune` named `Lune Developer ID`, because the keychain access group entitlement needs one. Make it on the Apple Developer website from the certificate above, and double-click the download to install it. When the certificate is renewed, make the profile again. The script stops before building if the profile is missing or has expired.
 - `Lune/Config/Secrets.swift` with real Last.fm keys. The script warns if it still has the template placeholders.
 
+### TestFlight
+
+`scripts/testflight.sh <build-number>` builds and checks a Mac App Store package for internal testers, and uploads nothing. The build number must be higher than the last uploaded one. Add `--upload` to send it to App Store Connect. The export is marked TestFlight Internal Only, so the build can't go to external testers or the App Store. Upload with the script only: the mark may not travel with a package that you upload by hand. These builds define `APP_STORE`, which leaves out the "Support my work" row.
+
+It needs, besides `Lune/Config/Secrets.swift`:
+
+- An **Apple Distribution** and a **Mac Installer Distribution** certificate for team `627Y9R25T5`, in an unlocked keychain.
+- A **Mac App Store** provisioning profile for `com.sahil.lune` named `Lune Mac App Store`, installed.
+- For `--upload`: an app record in App Store Connect, and an API key given as `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID`.
+
 ## License
 
 Copyright (c) 2026 Sahil Saleem. Licensed under GPL-3.0: you may reuse, change and sell it, but anything you distribute that includes it must stay GPL-3.0 with source. See [LICENSE](LICENSE).

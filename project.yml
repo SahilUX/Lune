@@ -16,6 +16,8 @@ settings:
     MACOSX_DEPLOYMENT_TARGET: "14.0"
     INFOPLIST_FILE: Lune/Info.plist
     PRODUCT_BUNDLE_IDENTIFIER: com.sahil.lune
+    # The build number. scripts/testflight.sh sets its own, because each upload needs a new one.
+    CURRENT_PROJECT_VERSION: "2"
 
 targets:
   Lune:
@@ -44,7 +46,12 @@ targets:
       # Lune/Info.plist from this file, so editing the plist alone gets reset.
       properties:
         CFBundleShortVersionString: "1.1"
-        CFBundleVersion: "2"
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        NSHumanReadableCopyright: Copyright © 2026 Sahil Saleem. Licensed under GPL-3.0.
+        # Lune only hashes (MD5, SHA-256) and uses macOS's own TLS and Keychain. Check Apple's
+        # export compliance rules again before adding any encryption.
+        ITSAppUsesNonExemptEncryption: false
 
   # Not hosted by the app: a hosted run would launch Lune, which reads the real settings and
   # Keychain and loads the saved server. The bundle compiles the app's Swift sources instead
