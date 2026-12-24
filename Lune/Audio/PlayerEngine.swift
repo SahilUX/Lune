@@ -23,7 +23,15 @@ final class PlayerEngine {
     private(set) var currentTime: Double = 0
     private(set) var duration: Double = 0
     var volume: Float = 1.0 {
-        didSet { avPlayer.volume = volume }
+        didSet { applyVolume() }
+    }
+    /// Volume levelling, from Settings > Playback.
+    var replayGainMode = ReplayGainMode(
+        rawValue: UserDefaults.standard.string(forKey: ReplayGainMode.storageKey) ?? "") ?? .off {
+        didSet {
+            UserDefaults.standard.set(replayGainMode.rawValue, forKey: ReplayGainMode.storageKey)
+            applyVolume()
+        }
     }
     var repeatMode: RepeatMode = .none
     var isShuffling = false
@@ -224,6 +232,11 @@ final class PlayerEngine {
 
     // MARK: - Private
 
+    /// The player's volume is the user's volume scaled by the current song's levelling.
+    private func applyVolume() {
+        avPlayer.volume = volume * replayGainMode.scale(for: currentSong?.replayGain)
+    }
+
     private func cancelPendingLoads() {
         loadGeneration &+= 1
         loadTask?.cancel()
@@ -300,6 +313,7 @@ final class PlayerEngine {
             }
         }
         pendingScrobble = (song, Date())
+        applyVolume()
         avPlayer.replaceCurrentItem(with: item)
         nowPlayingBridge?.update(song: song)
 

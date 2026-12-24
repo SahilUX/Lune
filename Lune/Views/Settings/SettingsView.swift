@@ -368,7 +368,11 @@ private struct PlaybackSettingsPage: View {
     @AppStorage("remoteBitrate") private var remoteBitrate = 0
     @AppStorage("menuBarEnabled") private var menuBarEnabled = true
     @AppStorage("pipHidesMainWindow") private var pipHidesMainWindow = false
+    @Bindable private var player = PlayerEngine.shared
 
+    private static let levelling: [(String, ReplayGainMode)] = [
+        ("Off", .off), ("By song", .track), ("By album", .album),
+    ]
     private static let formats: [(String, String)] = [
         ("Original", ""), ("MP3", "mp3"), ("AAC", "aac"), ("FLAC", "flac"), ("Opus", "opus"),
     ]
@@ -388,6 +392,21 @@ private struct PlaybackSettingsPage: View {
             LuneSectionHeading("Away from home").padding(.top, 28).padding(.bottom, 6)
             formatRow($remoteFormat)
             bitrateRow($remoteBitrate)
+
+            LuneSectionHeading("Sound").padding(.top, 28).padding(.bottom, 6)
+            LuneMenuRow(name: "Volume levelling",
+                        value: Self.levelling.first { $0.1 == player.replayGainMode }?.0 ?? "Off") {
+                Picker("Volume levelling", selection: $player.replayGainMode) {
+                    ForEach(Self.levelling, id: \.1) { Text($0.0).tag($0.1) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+            Text("Turns louder songs down, using the ReplayGain tags in your music. Songs without tags play as they are.")
+                .font(LuneFont.detail)
+                .foregroundStyle(LuneColor.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
 
             LuneSectionHeading("Windows").padding(.top, 28).padding(.bottom, 6)
             LuneSwitchRow(name: "Menu bar player", detail: "Show what's playing in the menu bar.",
