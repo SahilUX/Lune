@@ -25,8 +25,9 @@ struct ArtistListView: View {
         }
     }
 
-    private var subtitle: String {
-        library.artists.count == 1 ? "1 artist" : "\(library.artists.count) artists"
+    private var subtitle: String? {
+        if library.error != nil && library.artists.isEmpty { return nil }
+        return library.artists.count == 1 ? "1 artist" : "\(library.artists.count) artists"
     }
 
     var body: some View {

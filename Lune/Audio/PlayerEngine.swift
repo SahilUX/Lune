@@ -113,7 +113,7 @@ final class PlayerEngine {
     }
 
     func skipBackward() {
-        if currentTime > 3 {
+        if currentTime > 3 && !playbackFailed {
             seek(to: 0)
             return
         }

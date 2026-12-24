@@ -27,9 +27,14 @@ struct GenreListView: View {
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 24, alignment: .top)]
 
+    private func subtitle(count: Int) -> String? {
+        if library.error != nil && library.albums.isEmpty { return nil }
+        return count == 1 ? "1 genre" : "\(count) genres"
+    }
+
     var body: some View {
         let genres = genres
-        LibraryPage(title: "Genres", subtitle: genres.count == 1 ? "1 genre" : "\(genres.count) genres") {
+        LibraryPage(title: "Genres", subtitle: subtitle(count: genres.count)) {
             HStack(spacing: 10) {
                 Menu {
                     Button { sortByCount = false } label: { sortMenuLabel("Name", selected: !sortByCount) }
