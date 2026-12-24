@@ -39,6 +39,9 @@ private enum AboutLink {
     static let privacy = URL(string: "https://sahilsaleem.com/apps/lune/privacy")!
     static let feedback = URL(string: "mailto:support@sahilsaleem.com?subject=Lune%20feedback")!
     static let github = URL(string: "https://github.com/SahilUX/Lune")!
+    #if !APP_STORE
+    static let support = URL(string: "https://pay.ziina.com/sahil")!
+    #endif
     static let licence = URL(string: "https://github.com/SahilUX/Lune/blob/main/LICENSE")!
     static let archivo = URL(string: "https://openfontlicense.org")!
 }
@@ -99,6 +102,10 @@ struct AboutView: View {
                         .buttonStyle(RowButtonStyle())
                         .accessibilityLabel("Lune on GitHub")
                         .accessibilityHint("Opens GitHub in your browser")
+                        // App Store builds must leave out payment links to the web: define APP_STORE for one.
+                        #if !APP_STORE
+                        linkRow("Support my work", url: AboutLink.support, hint: "Opens the support page in your browser")
+                        #endif
                     }
                     .padding(.top, 24)
                 }
