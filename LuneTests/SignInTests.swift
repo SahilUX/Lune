@@ -89,7 +89,8 @@ final class SignInTests: XCTestCase {
     }
 }
 
-/// A keychain in memory, with the refusals the real ones give.
+/// A keychain in memory, with the refusals the real ones give. Unchecked because each test
+/// uses it from one thread only.
 private final class FakeKeychain: SecretBackend, @unchecked Sendable {
     var items: [StoredSecret: String] = [:]
     var failure: OSStatus?
@@ -176,12 +177,13 @@ final class SecretVaultTests: XCTestCase {
         XCTAssertEqual(current.items[.serverPassword], "secret")
     }
 
-    func testNewLoginReplacesBothCopies() throws {
+    func testNewLoginLeavesTheOldCopyAlone() throws {
         let defaults = try makeDefaults()
         old.items[.serverPassword] = "secret"
         try makeVault().write("new", for: .serverPassword, defaults: defaults)
         XCTAssertEqual(current.items[.serverPassword], "new")
-        XCTAssertEqual(old.items[.serverPassword], "new")
+        XCTAssertEqual(old.items[.serverPassword], "secret")
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("new"))
     }
 
     func testRemovedLoginDoesNotComeBackFromTheOldCopy() throws {

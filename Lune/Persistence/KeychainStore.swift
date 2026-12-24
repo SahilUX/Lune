@@ -79,13 +79,13 @@ struct KeychainBackend: SecretBackend {
     let usesDataProtection: Bool
 
     private func query(_ secret: StoredSecret) -> [String: Any] {
-        var query: [String: Any] = [
+        [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: KeychainStore.service,
             kSecAttrAccount as String: secret.rawValue,
+            // Without this key, macOS searches both keychains.
+            kSecUseDataProtectionKeychain as String: usesDataProtection,
         ]
-        if usesDataProtection { query[kSecUseDataProtectionKeychain as String] = true }
-        return query
     }
 
     func read(_ secret: StoredSecret) throws -> String? {
@@ -170,13 +170,9 @@ struct SecretVault: Sendable {
             return
         }
         guard try current.read(secret) == value else { throw KeychainError.readBackMismatch }
+        // The old item stays as it is. An older Lune has its own settings outside the sandbox, so
+        // a new secret there could go to a server it isn't for.
         markMoved(secret, defaults)
-        // An older Lune reads the same server address, so it must not send it an outdated secret.
-        do {
-            _ = try old.update(value, for: secret)
-        } catch {
-            Self.log.error("Couldn't update the old \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
-        }
     }
 
     /// The user removed the secret (or it belongs to another server), so the old copy goes too.
@@ -212,12 +208,15 @@ struct SecretVault: Sendable {
     /// next read tries again.
     private func copy(_ value: String, for secret: StoredSecret, defaults: UserDefaults) {
         do {
+            var expected: String? = value
             do {
                 try current.add(value, for: secret)
             } catch let error as KeychainError where error.isDuplicate {
-                // Written since the read above, so it is newer than the old item.
+                expected = nil  // Written since the read above, so it is newer than the old item.
             }
-            guard try current.read(secret) != nil else { throw KeychainError.readBackMismatch }
+            guard let copied = try current.read(secret), expected == nil || copied == expected else {
+                throw KeychainError.readBackMismatch
+            }
             markMoved(secret, defaults)
         } catch {
             Self.log.error("Couldn't copy \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")

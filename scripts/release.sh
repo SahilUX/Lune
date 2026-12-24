@@ -65,8 +65,9 @@ if [ ! -f "$APP/Contents/embedded.provisionprofile" ]; then
   echo "The exported app has no embedded provisioning profile." >&2
   exit 1
 fi
-ENTITLEMENTS=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)
-if [[ "$ENTITLEMENTS" != *"<string>$TEAM_ID.com.sahil.lune</string>"* ]]; then
+codesign -d --entitlements - --xml "$APP" >"$BUILD/entitlements.plist" 2>/dev/null || true
+GROUP=$(/usr/libexec/PlistBuddy -c "Print :keychain-access-groups:0" "$BUILD/entitlements.plist" 2>/dev/null || true)
+if [ "$GROUP" != "$TEAM_ID.com.sahil.lune" ]; then
   echo "The exported app is missing its keychain access group." >&2
   exit 1
 fi

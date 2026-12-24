@@ -96,7 +96,8 @@ actor LastFMClient {
             throw LastFMError.invalidSession
         }
 
-        self.sessionKey = sessionKey
+        try KeychainStore.set(sessionKey, for: .lastfmSessionKey)
+        UserDefaults.standard.removeObject(forKey: StoredSecret.lastfmSessionKey.rawValue)
         self.username = username
     }
 

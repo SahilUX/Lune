@@ -492,7 +492,8 @@ private struct LastFMSettingsPage: View {
     @State private var error: String?
     @State private var needsSignIn = false
 
-    private var isConnected: Bool { !lastfmUsername.isEmpty && !needsSignIn }
+    private var hasAccount: Bool { !lastfmUsername.isEmpty }
+    private var isConnected: Bool { hasAccount && !needsSignIn }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -535,12 +536,12 @@ private struct LastFMSettingsPage: View {
                 }
 
                 LuneSwitchRow(name: "Scrobble songs as they play",
-                              detail: isConnected ? nil : "Connect Last.fm first.",
+                              detail: hasAccount ? nil : "Connect Last.fm first.",
                               isOn: $lastfmEnabled)
-                    .disabled(!isConnected)
+                    .disabled(!hasAccount)
                     .padding(.top, 12)
 
-                if isConnected {
+                if hasAccount {
                     LuneDestructiveButton(title: "Disconnect Last.fm",
                                           systemImage: "rectangle.portrait.and.arrow.right",
                                           confirmTitle: "Disconnect from Last.fm?",
@@ -548,6 +549,8 @@ private struct LastFMSettingsPage: View {
                                           confirmLabel: "Disconnect") {
                         Task {
                             await LastFMClient.shared.disconnect()
+                            needsSignIn = false
+                            error = nil
                             step = .idle
                             token = ""
                         }
