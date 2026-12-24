@@ -10,7 +10,7 @@ A native macOS music client for Navidrome/Subsonic servers with Last.fm scrobbli
 - **Picture-in-Picture**: Floating player window that stays on top
 - **Smart Playlist**: Drag-and-drop songs into playlists with multi-select support
 - **Formatting Control**: Choose streaming format (MP3, AAC, FLAC, Opus) and bitrate for local and remote networks
-- **Volume Levelling**: Play songs or albums at an even loudness, from the ReplayGain tags in your files
+- **Volume Levelling**: Turn louder songs or albums down, using the ReplayGain tags in your files (off by default)
 - **Favorites**: Star songs for quick access
 - **Search**: Full-text search across your library
 - **Last.fm Integration**: Scrobble your plays to Last.fm
