@@ -132,7 +132,7 @@ private struct SettingsScroll<Content: View>: View {
 /// The Server page's fields, including unsaved edits. `SettingsView` owns it because the page
 /// is rebuilt after Back from another page, such as a certificate.
 @MainActor @Observable
-private final class ServerDraft {
+final class ServerDraft {
     var localURL = ""
     var remoteURL = ""
     var username = ""
