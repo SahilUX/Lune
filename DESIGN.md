@@ -364,7 +364,7 @@ Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key i
 | Stream quality (bitrate cap) | UserDefaults | Original |
 | Cache size limit | UserDefaults | 2 GB |
 | Menu bar player enabled | UserDefaults | true |
-| ReplayGain mode | UserDefaults | Track |
+| Volume levelling (`replayGainMode`) | UserDefaults | Off |
 | Last.fm session key | UserDefaults | — |
 | Last.fm username | UserDefaults | — |
 | Last.fm scrobbling enabled | UserDefaults | false |
