@@ -44,6 +44,8 @@ struct GenreListView: View {
         } content: {
             if genres.isEmpty && library.isLoading {
                 SkeletonTileGrid()
+            } else if library.albums.isEmpty, let error = library.error {
+                LibraryLoadErrorView(message: error)
             } else if genres.isEmpty {
                 LibraryEmptyLine(text: "No genres yet. Genres come from your albums' tags.",
                                  systemImage: "guitars", title: "No genres")
@@ -155,10 +157,14 @@ struct FavoritesView: View {
                 LibraryPage(title: "Favorites") {
                     EmptyView()
                 } content: {
-                    LuneMessageView(
-                        title: "No favorites yet",
-                        message: "Heart a song in the player or from its menu, and it shows up here, ready to shuffle.",
-                        systemImage: "heart")
+                    if let error = library.error {
+                        LibraryLoadErrorView(message: error)
+                    } else {
+                        LuneMessageView(
+                            title: "No favorites yet",
+                            message: "Heart a song in the player or from its menu, and it shows up here, ready to shuffle.",
+                            systemImage: "heart")
+                    }
                 }
             } else {
                 LibraryPage(title: "Favorites",

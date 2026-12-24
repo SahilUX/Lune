@@ -34,7 +34,8 @@ struct SongListView: View {
         songs = SongSortOrder.sorted(result, by: sortOrder)
     }
 
-    private var subtitle: String {
+    private var subtitle: String? {
+        if library.error != nil && library.songs.isEmpty { return nil }
         if library.isLoading && library.songs.isEmpty { return "Loading your library" }
         return library.songs.count == 1 ? "1 song" : "\(library.songs.count) songs"
     }
@@ -56,6 +57,8 @@ struct SongListView: View {
         } content: {
             if songs.isEmpty && library.isLoading {
                 SkeletonRows(count: 10)
+            } else if library.songs.isEmpty, let error = library.error {
+                LibraryLoadErrorView(message: error)
             } else if songs.isEmpty {
                 LibraryEmptyLine(text: searchText.isEmpty ? "No songs on this server yet." : "No songs match that search.",
                                  systemImage: "music.note", title: "No songs")

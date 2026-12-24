@@ -16,7 +16,9 @@ final class LibraryStore {
     var starredSongs: [Song] = []
     var playlists: [Playlist] = []
     var isLoading = false
+    /// Why the last library load failed, in words for the user. Nil while loading and after a success.
     var error: String?
+    private var loadTask: Task<Void, Never>?
 
     private static let log = Logger(subsystem: "com.sahil.lune", category: "LibraryStore")
 
@@ -114,12 +116,23 @@ final class LibraryStore {
 
     // MARK: - Library Loading
 
+    /// Replaces any load still running. The work has its own task, so a page that goes away
+    /// while it waits doesn't cancel the load for the other pages.
     func loadLibrary() async {
         #if DEBUG
         if SnapshotMode.isActive { return }  // fixtures are set by the snapshot driver
         #endif
         guard serverConfig != nil else { return }
-        await MainActor.run { isLoading = true; error = nil }
+        loadTask?.cancel()
+        let task = Task { await performLoad() }
+        loadTask = task
+        await task.value
+    }
+
+    private func performLoad() async {
+        guard !Task.isCancelled else { return }
+        isLoading = true
+        error = nil
         do {
             async let artistsTask = SubsonicClient.shared.getArtists()
             async let albumsTask = loadAllAlbums()
@@ -127,19 +140,18 @@ final class LibraryStore {
             async let songsTask = SubsonicClient.shared.getAllSongs()
             async let starredTask = SubsonicClient.shared.getStarred()
             let (a, al, pl, s, st) = try await (artistsTask, albumsTask, playlistsTask, songsTask, starredTask)
-            await MainActor.run {
-                artists = a
-                albums = al
-                playlists = pl
-                songs = s
-                starredSongs = st
-                isLoading = false
-            }
+            // Superseded: the newer load owns the state.
+            guard !Task.isCancelled else { return }
+            artists = a
+            albums = al
+            playlists = pl
+            songs = s
+            starredSongs = st
+            isLoading = false
         } catch {
-            await MainActor.run {
-                self.error = error.localizedDescription
-                isLoading = false
-            }
+            guard !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+            isLoading = false
         }
     }
 

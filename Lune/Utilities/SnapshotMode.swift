@@ -62,8 +62,13 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
     case search
     case searchEmpty = "search-empty"
     case searchNone = "search-none"
+    case searchError = "search-error"
     case focus
     case loading
+    case libraryError = "library-error"
+    case songsError = "songs-error"
+    case favoritesError = "favorites-error"
+    case playbackError = "playback-error"
     case queue
     case queueEmpty = "queue-empty"
     case idle
@@ -116,9 +121,14 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
         case .search: "Search results"
         case .searchEmpty: "Search, nothing typed"
         case .searchNone: "Search, no matches"
+        case .searchError: "Search failed"
         case .focus: "Keyboard focus ring (specimen)"
         case .playlistError: "Playlist failed to load"
         case .loading: "Library loading"
+        case .libraryError: "Library failed to load"
+        case .songsError: "Songs failed to load"
+        case .favoritesError: "Favorites failed to load"
+        case .playbackError: "Song failed to play"
         case .queue: "Queue"
         case .queueEmpty: "Empty queue"
         case .idle: "Not playing"
@@ -167,11 +177,11 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
     var sidebarItem: SidebarItem {
         switch self {
         case .artists, .artist: .artists
-        case .songs, .loading: .songs
+        case .songs, .loading, .songsError: .songs
         case .genres, .genre: .genres
-        case .favorites, .favoritesEmpty: .favorites
+        case .favorites, .favoritesEmpty, .favoritesError: .favorites
         case .playlist, .playlistAlbum, .playlistError: .playlist(SnapshotFixtures.playlists[0].id)
-        case .search, .searchEmpty, .searchNone: .search
+        case .search, .searchEmpty, .searchNone, .searchError: .search
         case .stats, .statsTracks, .statsArtists, .statsAlbums, .statsEmpty, .statsError: .lastFMStats
         case .settings, .server, .serverOK, .playback, .cache, .cacheCleared,
              .lastfmAccount, .lastfmAuthorize, .lastfmError, .lastfmConnected, .certificatePage: .settings
@@ -209,7 +219,7 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
     /// The query typed into Search, and whether the fixture server finds anything.
     var searchQuery: String? {
         switch self {
-        case .search: "marina"
+        case .search, .searchError: "marina"
         case .searchNone: "zzyzx"
         case .searchEmpty: ""
         default: nil
@@ -218,7 +228,8 @@ enum SnapshotScenario: String, CaseIterable, Sendable {
 
     var isPlaying: Bool {
         switch self {
-        case .idle, .connect, .connecting, .connectError, .certificate, .certificateChanged, .loading: false
+        case .idle, .connect, .connecting, .connectError, .certificate, .certificateChanged, .loading, .playbackError,
+             .libraryError, .songsError, .favoritesError: false
         default: true
         }
     }
@@ -549,6 +560,15 @@ final class SnapshotDriver {
         library.songs = scenario == .loading ? [] : SnapshotFixtures.songs
         library.starredSongs = scenario == .favoritesEmpty ? [] : SnapshotFixtures.starred
         library.playlists = SnapshotFixtures.playlists
+        library.error = nil
+        if [.libraryError, .songsError, .favoritesError].contains(scenario) {
+            library.error = "Could not connect to the server."
+            library.artists = []
+            library.albums = []
+            library.songs = []
+            library.starredSongs = []
+            library.playlists = []
+        }
 
         if scenario == .idle || !scenario.needsServer {
             player.snapshotLoad(queue: [], index: -1, isPlaying: false, position: 0, lyrics: nil)
@@ -557,7 +577,8 @@ final class SnapshotDriver {
         } else {
             let queue = Array(SnapshotFixtures.albums[0].songs) + Array(SnapshotFixtures.albums[4].songs.prefix(4))
             player.snapshotLoad(queue: queue, index: 1, isPlaying: scenario.isPlaying, position: 74,
-                                lyrics: scenario == .noLyrics ? LyricsData(lines: [], isSynced: false) : SnapshotFixtures.lyrics)
+                                lyrics: scenario == .noLyrics ? LyricsData(lines: [], isSynced: false) : SnapshotFixtures.lyrics,
+                                playbackFailed: scenario == .playbackError)
         }
 
         SnapshotState.shared.scenario = scenario

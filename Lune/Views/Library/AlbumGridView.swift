@@ -27,8 +27,9 @@ struct AlbumGridView: View {
         return AlbumSortOrder.sorted(result, by: sortOrder)
     }
 
-    private var subtitle: String {
+    private var subtitle: String? {
         let count = library.albums.count
+        if library.error != nil && count == 0 { return nil }
         if library.isLoading && count == 0 { return "Loading your library" }
         return count == 1 ? "1 album" : "\(count) albums"
     }
@@ -45,6 +46,8 @@ struct AlbumGridView: View {
         } content: {
             if albums.isEmpty && library.isLoading {
                 SkeletonTileGrid()
+            } else if library.albums.isEmpty, let error = library.error {
+                LibraryLoadErrorView(message: error)
             } else if albums.isEmpty {
                 LibraryEmptyLine(text: searchText.isEmpty && genreFilter == nil
                                  ? "No albums on this server yet."
@@ -134,6 +137,21 @@ struct LibraryEmptyLine: View {
 
     var body: some View {
         LuneMessageView(title: title, message: text, systemImage: systemImage)
+    }
+}
+
+/// Shown in place of an empty collection when the library failed to load, so an unreachable
+/// server is never mistaken for an empty one.
+struct LibraryLoadErrorView: View {
+    let message: String
+    @Environment(LibraryStore.self) private var library
+
+    var body: some View {
+        LuneMessageView(title: "Couldn't load your library", message: message,
+                        systemImage: "exclamationmark.triangle",
+                        actionTitle: "Try again", actionIsPrimary: true) {
+            Task { await library.loadLibrary() }
+        }
     }
 }
 

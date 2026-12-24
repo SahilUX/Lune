@@ -18,6 +18,8 @@ final class PlayerEngine {
     /// whenever the queue is edited, so only the rows whose state really changed redraw.
     private(set) var currentSongID: String?
     private(set) var isPlaying = false
+    /// The current song failed to load or play. Play tries it again.
+    private(set) var playbackFailed = false
     private(set) var currentTime: Double = 0
     private(set) var duration: Double = 0
     var volume: Float = 1.0 {
@@ -87,6 +89,10 @@ final class PlayerEngine {
     }
 
     func togglePlayPause() {
+        if playbackFailed, let song = currentSong {
+            loadAndPlay(song: song)
+            return
+        }
         if isPlaying {
             userPaused = true
             avPlayer.pause()
@@ -151,11 +157,13 @@ final class PlayerEngine {
     private var snapshotPosition: Double?
 
     /// Puts the player in a state for a demo screenshot without loading or playing anything.
-    func snapshotLoad(queue: [Song], index: Int, isPlaying: Bool, position: Double, lyrics: LyricsData?) {
+    func snapshotLoad(queue: [Song], index: Int, isPlaying: Bool, position: Double, lyrics: LyricsData?,
+                      playbackFailed: Bool = false) {
         guard SnapshotMode.isActive else { return }
         self.queue = queue
         currentIndex = index
         self.isPlaying = isPlaying
+        self.playbackFailed = playbackFailed
         currentTime = position
         snapshotPosition = position
         duration = Double(queue.indices.contains(index) ? queue[index].duration : 0)
@@ -200,6 +208,7 @@ final class PlayerEngine {
         currentLyrics = nil
         avPlayer.replaceCurrentItem(with: nil)
         isPlaying = false
+        playbackFailed = false
         nowPlayingBridge?.clear()
     }
 
@@ -229,6 +238,7 @@ final class PlayerEngine {
         submitScrobbleIfEligible(position: livePosition())
         cancelPendingLoads()
         userPaused = false
+        playbackFailed = false
         currentLyrics = nil
         let generation = loadGeneration
 
@@ -240,6 +250,8 @@ final class PlayerEngine {
                 self.setItem(url: cached, song: song)
             } else if let streamURL = try? SubsonicClient.shared.streamURL(songId: song.id) {
                 self.setItem(url: streamURL, song: song)
+            } else {
+                self.playbackFailed = true
             }
         }
     }
@@ -272,6 +284,8 @@ final class PlayerEngine {
                         print("Player error: \(error.localizedDescription)")
                     }
                     self.isPlaying = false
+                    self.playbackFailed = true
+                    self.nowPlayingBridge?.updatePlaybackState()
                 case .unknown:
                     break
                 @unknown default:

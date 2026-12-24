@@ -8,12 +8,21 @@ struct NowPlayingBar: View {
     @State private var showQueue = false
 
     private var lyricsSnippet: String? {
+        if player.playbackFailed { return nil }
         player.currentLyrics?.snippet(at: player.currentTime)
     }
 
     private var secondLine: String {
         guard let song = player.currentSong else { return "Choose a song, or press Play to shuffle everything." }
+        if player.playbackFailed { return "Couldn't play this song. Press Play to try again." }
         return "\(song.artist) · \(song.album)"
+    }
+
+    private var accessibilityTitle: String {
+        guard let song = player.currentSong else { return "Not playing" }
+        return player.playbackFailed
+            ? "Couldn't play \(song.title) by \(song.artist)"
+            : "Now playing: \(song.title) by \(song.artist)"
     }
 
     var body: some View {
@@ -43,7 +52,7 @@ struct NowPlayingBar: View {
             }
             .buttonStyle(LuneBareButtonStyle())
             .disabled(player.currentSong == nil)
-            .accessibilityLabel(player.currentSong.map { "Now playing: \($0.title) by \($0.artist)" } ?? "Not playing")
+            .accessibilityLabel(accessibilityTitle)
             .accessibilityHint(player.currentSong == nil ? "" : "Opens the expanded player")
             .layoutPriority(0)
 
