@@ -8,8 +8,9 @@
 # Output: ~/Downloads/Lune-<version>/Lune-<version>.dmg (nothing else).
 #
 # Needs: a "Developer ID Application" certificate for team 627Y9R25T5 in the
-# login keychain, a notarytool keychain profile named "lune-notary"
-# (override with NOTARY_PROFILE), xcodegen, and Lune/Config/Secrets.swift.
+# login keychain, its provisioning profile "Lune Developer ID", a notarytool
+# keychain profile named "lune-notary" (override with NOTARY_PROFILE), xcodegen,
+# and Lune/Config/Secrets.swift.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -44,13 +45,13 @@ echo "==> Archiving"
 xcodebuild archive \
   -project Lune.xcodeproj -scheme Lune -configuration Release \
   -archivePath "$ARCHIVE" -destination "generic/platform=macOS" \
-  -allowProvisioningUpdates -quiet
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" \
+  PROVISIONING_PROFILE_SPECIFIER="Lune Developer ID" -quiet
 
 echo "==> Exporting (Developer ID)"
 xcodebuild -exportArchive \
   -archivePath "$ARCHIVE" -exportPath "$EXPORT" \
-  -exportOptionsPlist ExportOptions.plist \
-  -allowProvisioningUpdates -quiet
+  -exportOptionsPlist ExportOptions.plist -quiet
 
 APP="$EXPORT/Lune.app"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")

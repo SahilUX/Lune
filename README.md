@@ -130,7 +130,7 @@ Lune/
 `scripts/release.sh` builds a notarized Developer ID DMG:
 
 1. Archives the Release configuration.
-2. Exports it with `ExportOptions.plist` (method `developer-id`, team `627Y9R25T5`, automatic signing).
+2. Exports it with `ExportOptions.plist` (method `developer-id`, team `627Y9R25T5`, manual signing).
 3. Builds the DMG with `hdiutil`: `Lune.app` plus an `/Applications` link, UDZO compressed, volume name "Lune".
 4. Signs the DMG with the Developer ID Application identity for team `627Y9R25T5`.
 5. Submits the DMG with `xcrun notarytool submit --keychain-profile lune-notary --wait`, and prints the notary log if Apple rejects it.
@@ -151,7 +151,7 @@ Before the first run you need:
 
 - A **Developer ID Application** certificate for team `627Y9R25T5` in the login keychain.
 - A notarytool profile: `xcrun notarytool store-credentials lune-notary --team-id 627Y9R25T5` (set `NOTARY_PROFILE` to use another name).
-- Provisioning profiles for `com.sahil.lune`, because the keychain access group entitlement needs one. Xcode makes and downloads them during the build when an Apple account for the team is signed in under Xcode > Settings > Accounts.
+- A **Developer ID** provisioning profile for `com.sahil.lune` named `Lune Developer ID`, because the keychain access group entitlement needs one. Make it on the Apple Developer website from the certificate above, and double-click the download to install it. When the certificate is renewed, make the profile again.
 - `Lune/Config/Secrets.swift` with real Last.fm keys. The script warns if it still has the template placeholders.
 
 ## License
