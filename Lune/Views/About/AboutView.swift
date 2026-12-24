@@ -23,7 +23,21 @@ struct AboutCommands: Commands {
     @MainActor
     private func show(_ item: SidebarItem) {
         AppRouter.shared.reveal(item)
-        if NSApp.isHidden { NSApp.unhide(nil) }
+        guard NSApp.isHidden else { return bringWindowForward() }
+        // Windows of a hidden app report that they aren't visible, like closed ones, until
+        // macOS has finished unhiding it.
+        Task {
+            var unhidden = NotificationCenter.default
+                .notifications(named: NSApplication.didUnhideNotification).map { _ in () }
+                .makeAsyncIterator()
+            NSApp.unhide(nil)
+            _ = await unhidden.next()
+            bringWindowForward()
+        }
+    }
+
+    @MainActor
+    private func bringWindowForward() {
         if let window = MainWindow.shared.window, window.isVisible || window.isMiniaturized {
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
