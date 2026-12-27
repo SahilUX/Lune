@@ -99,6 +99,9 @@ private final class FakeKeychain: SecretBackend, @unchecked Sendable {
     var garblesWrites = false
     /// What macOS does without the entitlement: reads find nothing, and every change fails.
     var lacksEntitlement = false
+    /// Run just before and just after an item is deleted.
+    var willDelete: (() -> Void)?
+    var didDelete: (() -> Void)?
     private(set) var reads = 0
 
     private func check() throws {
@@ -125,8 +128,10 @@ private final class FakeKeychain: SecretBackend, @unchecked Sendable {
         return true
     }
     func delete(_ secret: StoredSecret) throws {
+        willDelete?()
         try checkChange()
         items[secret] = nil
+        didDelete?()
     }
 }
 
@@ -225,6 +230,103 @@ final class SecretVaultTests: XCTestCase {
         XCTAssertEqual(makeVault().read(.lastfmSessionKey, defaults: defaults), .missing)
         XCTAssertFalse(try makeVault().remove(.lastfmSessionKey, defaults: defaults))
         XCTAssertNil(old.items[.lastfmSessionKey])
+    }
+
+    private func movedSecrets(_ defaults: UserDefaults) -> [String] {
+        defaults.stringArray(forKey: "dataProtectionSecrets") ?? []
+    }
+
+    func testRemovalIsMarkedBeforeEitherCopyIsDeleted() throws {
+        let defaults = try makeDefaults()
+        current.items[.lastfmSessionKey] = "session"
+        old.items[.lastfmSessionKey] = "session"
+        var marks: [[String]] = []
+        current.willDelete = { marks.append(self.movedSecrets(defaults)) }
+        old.willDelete = { marks.append(self.movedSecrets(defaults)) }
+        XCTAssertFalse(try makeVault().remove(.lastfmSessionKey, defaults: defaults))
+        XCTAssertEqual(marks, [["lastfmSessionKey"], ["lastfmSessionKey"]])
+    }
+
+    /// Looks at what a new launch would find if Lune were killed before and after the first deletion.
+    func testInterruptedRemovalDoesNotComeBackFromTheOldCopy() throws {
+        let defaults = try makeDefaults()
+        current.items[.serverPassword] = "secret"
+        old.items[.serverPassword] = "secret"
+        var found: [SecretRead] = []
+        let relaunch = { found.append(self.makeVault().read(.serverPassword, defaults: defaults)) }
+        current.willDelete = relaunch
+        current.didDelete = {
+            XCTAssertEqual(self.old.items[.serverPassword], "secret", "the old copy is still there")
+            relaunch()
+        }
+        XCTAssertFalse(try makeVault().remove(.serverPassword, defaults: defaults))
+        XCTAssertEqual(found, [.value("secret"), .missing])
+        XCTAssertNil(current.items[.serverPassword])
+    }
+
+    func testFailedRemovalKeepsTheLoginReadable() throws {
+        let defaults = try makeDefaults()
+        // Only the old keychain has this one, and it isn't marked.
+        old.items[.serverPassword] = "secret"
+        // This one has been moved.
+        try makeVault().write("session", for: .lastfmSessionKey, defaults: defaults)
+        current.failure = errSecInteractionNotAllowed
+        XCTAssertThrowsError(try makeVault().remove(.serverPassword, defaults: defaults))
+        XCTAssertThrowsError(try makeVault().remove(.lastfmSessionKey, defaults: defaults))
+        XCTAssertEqual(movedSecrets(defaults), ["lastfmSessionKey"])
+        current.failure = nil
+        XCTAssertEqual(old.items[.serverPassword], "secret")
+        XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .value("secret"))
+        XCTAssertEqual(makeVault().read(.lastfmSessionKey, defaults: defaults), .value("session"))
+    }
+
+    func testUnsignedRemovalLeavesNoMark() throws {
+        let defaults = try makeDefaults()
+        current.lacksEntitlement = true
+        old.items[.serverAPIKey] = "key"
+        old.failure = errSecInvalidOwnerEdit
+        XCTAssertThrowsError(try makeVault().remove(.serverAPIKey, defaults: defaults))
+        XCTAssertEqual(movedSecrets(defaults), [])
+        old.failure = nil
+        XCTAssertEqual(makeVault().read(.serverAPIKey, defaults: defaults), .value("key"))
+        XCTAssertFalse(try makeVault().remove(.serverAPIKey, defaults: defaults))
+        XCTAssertNil(old.items[.serverAPIKey])
+        XCTAssertEqual(movedSecrets(defaults), [])
+    }
+
+    /// Removes the session as `LastFMClient.disconnect` does, without the real Keychain.
+    private func disconnect(_ defaults: UserDefaults) {
+        let oldCopyLeft = try? makeVault().remove(.lastfmSessionKey, defaults: defaults)
+        LastFMClient.forgetAccount(oldCopyLeft: oldCopyLeft, defaults: defaults)
+    }
+
+    func testLastFMAccountStaysUntilItsSessionIsRemoved() throws {
+        let defaults = try makeDefaults()
+        defaults.set("listener", forKey: "lastfmUsername")
+        defaults.set(true, forKey: "lastfmEnabled")
+        current.items[.lastfmSessionKey] = "session"
+        current.failure = errSecInteractionNotAllowed
+        disconnect(defaults)
+        XCTAssertEqual(defaults.string(forKey: "lastfmUsername"), "listener")
+        XCTAssertTrue(defaults.bool(forKey: "lastfmEnabled"))
+        current.failure = nil
+        disconnect(defaults)
+        XCTAssertNil(defaults.string(forKey: "lastfmUsername"))
+        XCTAssertFalse(defaults.bool(forKey: "lastfmEnabled"))
+        XCTAssertNil(current.items[.lastfmSessionKey])
+    }
+
+    func testLastFMAccountWithAnUnreadableSessionCanBeDisconnected() throws {
+        let defaults = try makeDefaults()
+        defaults.set("listener", forKey: "lastfmUsername")
+        defaults.set(true, forKey: "lastfmEnabled")
+        old.items[.lastfmSessionKey] = "session"
+        old.failure = errSecAuthFailed
+        XCTAssertEqual(makeVault().read(.lastfmSessionKey, defaults: defaults), .unreadable)
+        disconnect(defaults)
+        XCTAssertNil(defaults.string(forKey: "lastfmUsername"))
+        XCTAssertFalse(defaults.bool(forKey: "lastfmEnabled"))
+        XCTAssertEqual(makeVault().read(.lastfmSessionKey, defaults: defaults), .missing)
     }
 
     func testLeftoverIsKeptUntilItIsRemovedOrThatLoginIsSavedAgain() throws {
