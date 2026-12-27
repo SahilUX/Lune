@@ -136,6 +136,21 @@ struct KeychainBackend: SecretBackend {
     }
 }
 
+/// One lock per secret, so macOS's password prompt for one doesn't hold up the others.
+private struct SecretLocks: Sendable {
+    private let serverPassword = NSLock()
+    private let serverAPIKey = NSLock()
+    private let lastfmSessionKey = NSLock()
+
+    subscript(secret: StoredSecret) -> NSLock {
+        switch secret {
+        case .serverPassword: serverPassword
+        case .serverAPIKey: serverAPIKey
+        case .lastfmSessionKey: lastfmSessionKey
+        }
+    }
+}
+
 /// Keeps secrets in the data protection keychain and brings over the ones that versions up to
 /// 1.1 saved in the login keychain. A copied item stays in the login keychain, so an older
 /// Lune still works. A build without a keychain access group uses the login keychain only.
@@ -145,6 +160,11 @@ struct SecretVault: Sendable {
     /// Old items macOS refused. Asking again would show its password prompt again, so each
     /// is tried once per launch.
     private let refused = OSAllocatedUnfairLock(initialState: Set<StoredSecret>())
+    /// Held for a whole read, write or removal, so a slow read of the old item can't undo a change
+    /// made meanwhile. Not recursive: `read`, `write` and `remove` must not call each other.
+    private let locks = SecretLocks()
+    /// Guards changes to the `movedKey` array, which all secrets share. Taken inside a secret's lock.
+    private static let movedLock = NSLock()
     private static let log = Logger(subsystem: "com.sahil.lune", category: "Keychain")
     private static let movedKey = "dataProtectionSecrets"
 
@@ -154,6 +174,9 @@ struct SecretVault: Sendable {
     }
 
     func read(_ secret: StoredSecret, defaults: UserDefaults) -> SecretRead {
+        let lock = locks[secret]
+        lock.lock()
+        defer { lock.unlock() }
         do {
             if let value = try current.read(secret) { return .value(value) }
         } catch let error as KeychainError where error.isMissingEntitlement {
@@ -170,6 +193,9 @@ struct SecretVault: Sendable {
     }
 
     func write(_ value: String, for secret: StoredSecret, defaults: UserDefaults) throws {
+        let lock = locks[secret]
+        lock.lock()
+        defer { lock.unlock() }
         do {
             try current.write(value, for: secret)
         } catch let error as KeychainError where error.isMissingEntitlement {
@@ -187,17 +213,25 @@ struct SecretVault: Sendable {
     }
 
     /// The user removed the secret (or it belongs to another server), so the old copy goes too.
-    func remove(_ secret: StoredSecret, defaults: UserDefaults) throws {
+    /// True when macOS didn't let Lune delete the old copy. Lune no longer uses that copy, but it is
+    /// still in the login keychain.
+    func remove(_ secret: StoredSecret, defaults: UserDefaults) throws -> Bool {
+        let lock = locks[secret]
+        lock.lock()
+        defer { lock.unlock() }
         do {
             try current.delete(secret)
         } catch let error as KeychainError where error.isMissingEntitlement {
-            return try old.delete(secret)
+            try old.delete(secret)
+            return false
         }
         markMoved(secret, defaults)
         do {
             try old.delete(secret)
+            return false
         } catch {
             Self.log.error("Couldn't remove the old \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+            return true
         }
     }
 
@@ -244,12 +278,16 @@ struct SecretVault: Sendable {
     }
 
     private func unmarkMoved(_ secret: StoredSecret, _ defaults: UserDefaults) {
+        Self.movedLock.lock()
+        defer { Self.movedLock.unlock() }
         let moved = defaults.stringArray(forKey: Self.movedKey) ?? []
         guard moved.contains(secret.rawValue) else { return }
         defaults.set(moved.filter { $0 != secret.rawValue }, forKey: Self.movedKey)
     }
 
     private func markMoved(_ secret: StoredSecret, _ defaults: UserDefaults) {
+        Self.movedLock.lock()
+        defer { Self.movedLock.unlock() }
         let moved = Set(defaults.stringArray(forKey: Self.movedKey) ?? [])
         guard !moved.contains(secret.rawValue) else { return }
         defaults.set(moved.union([secret.rawValue]).sorted(), forKey: Self.movedKey)
@@ -283,11 +321,12 @@ enum KeychainStore {
         try vault.write(value, for: secret, defaults: defaults)
     }
 
-    static func delete(_ secret: StoredSecret, defaults: UserDefaults = .standard) throws {
+    /// True when an older copy is still in the login keychain, see `SecretVault.remove`.
+    static func delete(_ secret: StoredSecret, defaults: UserDefaults = .standard) throws -> Bool {
         #if DEBUG
-        if SnapshotMode.isActive { return }
+        if SnapshotMode.isActive { return false }
         #endif
-        try vault.remove(secret, defaults: defaults)
+        return try vault.remove(secret, defaults: defaults)
     }
 
     /// Moves any secret still in UserDefaults into the Keychain. The
@@ -323,17 +362,21 @@ enum KeychainStore {
     }
 
     /// Stores a new value (or removes it when nil) and clears any legacy
-    /// UserDefaults copy once the Keychain holds it.
-    static func store(_ value: String?, for secret: StoredSecret, defaults: UserDefaults = .standard) {
+    /// UserDefaults copy once the Keychain holds it. True when a removal left an older copy in the
+    /// login keychain.
+    static func store(_ value: String?, for secret: StoredSecret, defaults: UserDefaults = .standard) -> Bool {
         do {
+            var oldCopyLeft = false
             if let value, !value.isEmpty {
                 try set(value, for: secret, defaults: defaults)
             } else {
-                try delete(secret, defaults: defaults)
+                oldCopyLeft = try delete(secret, defaults: defaults)
             }
             defaults.removeObject(forKey: secret.rawValue)
+            return oldCopyLeft
         } catch {
             log.error("Couldn't save \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+            return false
         }
     }
 }

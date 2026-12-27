@@ -31,8 +31,7 @@ actor LastFMClient {
     private var isAuthenticating = false
 
     var sessionKey: String? {
-        get { KeychainStore.value(for: .lastfmSessionKey) }
-        set { KeychainStore.store(newValue, for: .lastfmSessionKey) }
+        KeychainStore.value(for: .lastfmSessionKey)
     }
 
     var username: String? {
@@ -101,9 +100,11 @@ actor LastFMClient {
         self.username = username
     }
 
-    func disconnect() async {
-        sessionKey = nil
+    /// True when an older copy of the session is still in the login keychain.
+    func disconnect() async -> Bool {
+        let oldCopyLeft = KeychainStore.store(nil, for: .lastfmSessionKey)
         username = nil
+        return oldCopyLeft
     }
 
     // MARK: - Stats

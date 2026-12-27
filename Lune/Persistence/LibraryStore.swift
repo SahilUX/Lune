@@ -35,7 +35,9 @@ final class LibraryStore {
     /// Saves in an order that keeps the old setup working if any step fails: the new secret
     /// goes to the Keychain, then the config to UserDefaults, and only then is the credential
     /// the new config no longer uses removed. Nothing is reconfigured until all of that works.
-    func saveServerConfig(_ entered: ServerConfig, credential: SubsonicCredential) throws {
+    /// True when an older copy of the removed credential is still in the login keychain.
+    @discardableResult
+    func saveServerConfig(_ entered: ServerConfig, credential: SubsonicCredential) throws -> Bool {
         let defaults = UserDefaults.standard
         // The sign-in method saved with the config always matches the credential being saved.
         let method: AuthMethod
@@ -61,10 +63,11 @@ final class LibraryStore {
         serverConfig = config
 
         // 3. Clean-up. The config is already saved, so a failure here is logged, not thrown.
+        var oldCopyLeft = false
         switch credential {
         case .password:
             defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
-            Self.removeSecret(.serverAPIKey)  // unused now that the config says "password"
+            oldCopyLeft = Self.removeSecret(.serverAPIKey)  // unused now that the config says "password"
         case .apiKey:
             defaults.removeObject(forKey: StoredSecret.serverAPIKey.rawValue)
             // Same server and username: keep the password so the user can switch back.
@@ -73,7 +76,7 @@ final class LibraryStore {
                 $0.localURL == config.localURL && $0.remoteURL == config.remoteURL && $0.username == config.username
             } ?? false
             if !sameServer {
-                Self.removeSecret(.serverPassword)
+                oldCopyLeft = Self.removeSecret(.serverPassword)
                 defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
             }
         }
@@ -83,13 +86,16 @@ final class LibraryStore {
             await SubsonicClient.shared.configure(config: config, credential: credential)
             if reload { await loadLibrary() }
         }
+        return oldCopyLeft
     }
 
-    private static func removeSecret(_ secret: StoredSecret) {
+    /// True when an older copy is still in the login keychain.
+    private static func removeSecret(_ secret: StoredSecret) -> Bool {
         do {
-            try KeychainStore.delete(secret)
+            return try KeychainStore.delete(secret)
         } catch {
             log.error("Couldn't remove \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+            return false
         }
     }
 
