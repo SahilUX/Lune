@@ -212,9 +212,7 @@ struct SongRow: View {
             Menu("Add to Playlist") {
                 ForEach(library.playlists) { playlist in
                     Button(playlist.name) {
-                        Task {
-                            try? await SubsonicClient.shared.updatePlaylist(id: playlist.id, songIdsToAdd: [song.id])
-                        }
+                        Task { await library.add(song, to: playlist) }
                     }
                 }
             }

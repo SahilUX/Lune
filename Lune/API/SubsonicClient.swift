@@ -23,7 +23,9 @@ struct SubsonicURLBuilder: Sendable {
     }
 
     func buildURL(endpoint: String, params: [URLQueryItem] = []) throws -> URL {
-        guard var components = URLComponents(string: serverURL) else { throw APIError.invalidURL }
+        // A stray space after a path would otherwise become part of it.
+        let address = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var components = URLComponents(string: address) else { throw APIError.invalidURL }
         var auth: [URLQueryItem]
         switch credential {
         case .password(let password):
@@ -42,8 +44,13 @@ struct SubsonicURLBuilder: Sendable {
             URLQueryItem(name: "c", value: clientName),
             URLQueryItem(name: "f", value: "json"),
         ]
-        components.path = "/rest/\(endpoint)"
+        // A server behind a reverse proxy can live under a path. Percent-encoded, so it stays as typed.
+        var basePath = components.percentEncodedPath
+        while basePath.hasSuffix("/") { basePath.removeLast() }
+        components.percentEncodedPath = basePath + "/rest/\(endpoint)"
         components.queryItems = auth + params
+        // URLComponents leaves "+" as it is, and servers read that as a space.
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = components.url else { throw APIError.invalidURL }
         return url
     }
