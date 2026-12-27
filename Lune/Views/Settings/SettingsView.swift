@@ -141,6 +141,17 @@ private struct SettingsScroll<Content: View>: View {
     }
 }
 
+/// Shown after a login was removed but macOS kept the copy that Lune 1.1 or earlier saved.
+private struct OldLoginNote: View {
+    var body: some View {
+        Label("An older copy of this login is still in Keychain Access. To remove it, search there for com.sahil.lune.",
+              systemImage: "info.circle")
+            .font(LuneFont.meta)
+            .foregroundStyle(LuneColor.inkMuted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 // MARK: - Server
 
 /// The Server page's fields, including unsaved edits. `SettingsView` owns it because the page
@@ -176,6 +187,7 @@ private struct ServerSettingsPage: View {
     @State private var result: ServerResult?
     @State private var untrustedCertificate: UntrustedCertificate?
     @State private var trustedHosts: [String] = []
+    @State private var oldCopyLeft = false
 
     private enum ServerResult: Equatable {
         case connected, saved
@@ -243,6 +255,10 @@ private struct ServerSettingsPage: View {
                     }
                 }
                 .padding(.top, 12)
+
+                if oldCopyLeft {
+                    OldLoginNote().padding(.top, 12)
+                }
 
                 if !trustedHosts.isEmpty {
                     LuneSectionHeading("Trusted certificates")
@@ -315,7 +331,7 @@ private struct ServerSettingsPage: View {
     private func save() {
         let config = ServerConfig(localURL: draft.localURL, remoteURL: draft.remoteURL, username: draft.username)
         do {
-            try library.saveServerConfig(config, credential: enteredCredential)
+            oldCopyLeft = try library.saveServerConfig(config, credential: enteredCredential)
             result = .saved
         } catch {
             result = .failed("Couldn't save: \(error.localizedDescription)")
@@ -517,6 +533,7 @@ private struct LastFMSettingsPage: View {
     @State private var isWorking = false
     @State private var error: String?
     @State private var needsSignIn = false
+    @State private var oldCopyLeft = false
 
     private var hasAccount: Bool { !lastfmUsername.isEmpty }
     private var isConnected: Bool { hasAccount && !needsSignIn }
@@ -559,6 +576,9 @@ private struct LastFMSettingsPage: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    if oldCopyLeft {
+                        OldLoginNote().padding(.top, 12)
+                    }
                 }
 
                 LuneSwitchRow(name: "Scrobble songs as they play",
@@ -574,7 +594,7 @@ private struct LastFMSettingsPage: View {
                                           message: "Lune stops scrobbling and forgets your Last.fm session. You can connect again later.",
                                           confirmLabel: "Disconnect") {
                         Task {
-                            await LastFMClient.shared.disconnect()
+                            oldCopyLeft = await LastFMClient.shared.disconnect()
                             needsSignIn = false
                             error = nil
                             step = .idle

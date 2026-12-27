@@ -1,5 +1,6 @@
 import Security
 import XCTest
+import os
 
 /// How requests are signed and what the user reads when a server refuses the sign-in.
 final class SignInTests: XCTestCase {
@@ -218,10 +219,12 @@ final class SecretVaultTests: XCTestCase {
         let defaults = try makeDefaults()
         old.items[.lastfmSessionKey] = "session"
         old.failure = errSecInvalidOwnerEdit
-        try makeVault().remove(.lastfmSessionKey, defaults: defaults)
+        XCTAssertTrue(try makeVault().remove(.lastfmSessionKey, defaults: defaults), "the old copy is reported")
         old.failure = nil
         XCTAssertEqual(old.items[.lastfmSessionKey], "session")
         XCTAssertEqual(makeVault().read(.lastfmSessionKey, defaults: defaults), .missing)
+        XCTAssertFalse(try makeVault().remove(.lastfmSessionKey, defaults: defaults))
+        XCTAssertNil(old.items[.lastfmSessionKey])
     }
 
     func testUnsignedBuildUsesTheLoginKeychain() throws {
@@ -232,14 +235,14 @@ final class SecretVaultTests: XCTestCase {
         try vault.write("key", for: .serverAPIKey, defaults: defaults)
         XCTAssertEqual(old.items[.serverAPIKey], "key")
         XCTAssertEqual(vault.read(.serverAPIKey, defaults: defaults), .value("key"))
-        try vault.remove(.serverAPIKey, defaults: defaults)
+        XCTAssertFalse(try vault.remove(.serverAPIKey, defaults: defaults))
         XCTAssertEqual(vault.read(.serverAPIKey, defaults: defaults), .missing)
     }
 
     func testUnsignedBuildUsesALoginSavedAfterASignedBuildRemovedIt() throws {
         let defaults = try makeDefaults()
         try makeVault().write("first", for: .lastfmSessionKey, defaults: defaults)
-        try makeVault().remove(.lastfmSessionKey, defaults: defaults)
+        XCTAssertFalse(try makeVault().remove(.lastfmSessionKey, defaults: defaults))
         current.lacksEntitlement = true
         XCTAssertEqual(makeVault().read(.lastfmSessionKey, defaults: defaults), .missing)
         try makeVault().write("second", for: .lastfmSessionKey, defaults: defaults)
@@ -252,5 +255,181 @@ final class SecretVaultTests: XCTestCase {
         current.failure = errSecInteractionNotAllowed
         old.items[.serverPassword] = "outdated"
         XCTAssertEqual(makeVault().read(.serverPassword, defaults: defaults), .unreadable)
+    }
+}
+
+/// A keychain in memory for several threads. The first read of `slowSecret` finds the item, then
+/// waits for `finishSlowRead`, as a read does behind macOS's password prompt.
+private final class SlowKeychain: SecretBackend {
+    private let items: OSAllocatedUnfairLock<[StoredSecret: String]>
+    private let slowSecret: OSAllocatedUnfairLock<StoredSecret?>
+    let slowReadStarted = DispatchSemaphore(value: 0)
+    let finishSlowRead = DispatchSemaphore(value: 0)
+
+    init(_ items: [StoredSecret: String] = [:], slowSecret: StoredSecret? = nil) {
+        self.items = OSAllocatedUnfairLock(initialState: items)
+        self.slowSecret = OSAllocatedUnfairLock(initialState: slowSecret)
+    }
+
+    subscript(secret: StoredSecret) -> String? { items.withLock { $0[secret] } }
+
+    func read(_ secret: StoredSecret) throws -> String? {
+        let found = self[secret]
+        let isSlow = slowSecret.withLock { slow in
+            guard slow == secret else { return false }
+            slow = nil
+            return true
+        }
+        if isSlow {
+            slowReadStarted.signal()
+            finishSlowRead.wait()
+        }
+        return found
+    }
+    func add(_ value: String, for secret: StoredSecret) throws {
+        try items.withLock {
+            guard $0[secret] == nil else { throw KeychainError.unexpectedStatus(errSecDuplicateItem) }
+            $0[secret] = value
+        }
+    }
+    func update(_ value: String, for secret: StoredSecret) throws -> Bool {
+        items.withLock {
+            guard $0[secret] != nil else { return false }
+            $0[secret] = value
+            return true
+        }
+    }
+    func delete(_ secret: StoredSecret) throws {
+        items.withLock { $0[secret] = nil }
+    }
+}
+
+/// Settings whose first write waits for `finishFirstWrite`. Unchecked because UserDefaults is
+/// thread-safe and the added properties never change.
+private final class SlowDefaults: UserDefaults, @unchecked Sendable {
+    private let isFirstWrite = OSAllocatedUnfairLock(initialState: true)
+    let firstWriteStarted = DispatchSemaphore(value: 0)
+    let finishFirstWrite = DispatchSemaphore(value: 0)
+
+    override func set(_ value: Any?, forKey defaultName: String) {
+        let waits = isFirstWrite.withLock { first in
+            defer { first = false }
+            return first
+        }
+        if waits {
+            firstWriteStarted.signal()
+            finishFirstWrite.wait()
+        }
+        super.set(value, forKey: defaultName)
+    }
+}
+
+/// Work on a thread of its own, whose result the test waits for.
+private final class Background<Value: Sendable>: Sendable {
+    private let outcome = OSAllocatedUnfairLock<Result<Value, any Error>?>(initialState: nil)
+    private let finished = DispatchSemaphore(value: 0)
+
+    init(_ work: @escaping @Sendable () throws -> Value) {
+        let thread = Thread { [self] in
+            let result = Result(catching: work)
+            outcome.withLock { $0 = result }
+            finished.signal()
+        }
+        thread.qualityOfService = .userInteractive  // As the test's own thread, which waits for it.
+        thread.start()
+    }
+
+    /// Gives work that must be held up a moment to go wrong. Work that is held up never ends
+    /// in that time, so this can't fail a correct vault.
+    func isHeldUp() -> Bool {
+        guard finished.wait(timeout: .now() + 0.2) == .success else { return true }
+        finished.signal()
+        return false
+    }
+
+    func value(file: StaticString = #filePath, line: UInt = #line) throws -> Value {
+        XCTAssertEqual(finished.wait(timeout: .now() + 10), .success, "still running", file: file, line: line)
+        return try XCTUnwrap(outcome.withLock { $0 }, file: file, line: line).get()
+    }
+}
+
+/// The server login is used on the main thread and Last.fm's on another.
+final class SecretVaultConcurrencyTests: XCTestCase {
+    private let suite = "SecretVaultConcurrencyTests-\(UUID().uuidString)"
+    private let current = SlowKeychain()
+
+    override func tearDown() {
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
+
+    private func makeDefaults() throws -> SlowDefaults {
+        let defaults = try XCTUnwrap(SlowDefaults(suiteName: suite))
+        defaults.finishFirstWrite.signal()  // Not slow, unless a test takes this back.
+        return defaults
+    }
+
+    func testTwoSecretsMovedAtOnceAreBothMarked() throws {
+        let defaults = try makeDefaults()
+        defaults.finishFirstWrite.wait()
+        let old = SlowKeychain([.serverPassword: "secret", .lastfmSessionKey: "session"])
+        let vault = SecretVault(current: current, old: old)
+
+        let password = Background { vault.read(.serverPassword, defaults: defaults) }
+        defaults.firstWriteStarted.wait()
+        let session = Background { vault.read(.lastfmSessionKey, defaults: defaults) }
+        XCTAssertTrue(session.isHeldUp(), "both changed the shared list at once")
+        defaults.finishFirstWrite.signal()
+
+        XCTAssertEqual(try password.value(), .value("secret"))
+        XCTAssertEqual(try session.value(), .value("session"))
+        XCTAssertEqual(defaults.stringArray(forKey: "dataProtectionSecrets"), ["lastfmSessionKey", "serverPassword"])
+    }
+
+    func testRemovalDuringASlowOldReadIsNotUndone() throws {
+        let defaults = try makeDefaults()
+        let old = SlowKeychain([.serverPassword: "secret"], slowSecret: .serverPassword)
+        let vault = SecretVault(current: current, old: old)
+
+        let reader = Background { vault.read(.serverPassword, defaults: defaults) }
+        old.slowReadStarted.wait()
+        let removal = Background { try vault.remove(.serverPassword, defaults: defaults) }
+        XCTAssertTrue(removal.isHeldUp(), "removed while a read was copying")
+        old.finishSlowRead.signal()
+
+        XCTAssertEqual(try reader.value(), .value("secret"), "read before the removal")
+        XCTAssertFalse(try removal.value())
+        XCTAssertNil(current[.serverPassword])
+        XCTAssertNil(old[.serverPassword])
+        XCTAssertEqual(vault.read(.serverPassword, defaults: defaults), .missing)
+    }
+
+    func testNewLoginDuringASlowOldReadWins() throws {
+        let defaults = try makeDefaults()
+        let old = SlowKeychain([.serverPassword: "secret"], slowSecret: .serverPassword)
+        let vault = SecretVault(current: current, old: old)
+
+        let reader = Background { vault.read(.serverPassword, defaults: defaults) }
+        old.slowReadStarted.wait()
+        let login = Background { try vault.write("new", for: .serverPassword, defaults: defaults) }
+        XCTAssertTrue(login.isHeldUp(), "saved while a read was copying")
+        old.finishSlowRead.signal()
+
+        XCTAssertEqual(try reader.value(), .value("secret"), "read before the new login")
+        try login.value()
+        XCTAssertEqual(current[.serverPassword], "new")
+        XCTAssertEqual(vault.read(.serverPassword, defaults: defaults), .value("new"))
+    }
+
+    func testSlowOldReadDoesNotHoldUpOtherSecrets() throws {
+        let defaults = try makeDefaults()
+        let old = SlowKeychain([.serverPassword: "secret", .lastfmSessionKey: "session"], slowSecret: .lastfmSessionKey)
+        let vault = SecretVault(current: current, old: old)
+
+        let session = Background { vault.read(.lastfmSessionKey, defaults: defaults) }
+        old.slowReadStarted.wait()
+        let password = Background { vault.read(.serverPassword, defaults: defaults) }
+        XCTAssertEqual(try password.value(), .value("secret"))
+        old.finishSlowRead.signal()
+        XCTAssertEqual(try session.value(), .value("session"))
     }
 }
