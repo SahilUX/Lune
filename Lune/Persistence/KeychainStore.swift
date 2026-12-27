@@ -250,13 +250,19 @@ struct SecretVault: Sendable {
         let lock = locks[secret]
         lock.lock()
         defer { lock.unlock() }
+        // Marked first: if Lune is killed between the two deletions, the next launch would otherwise
+        // copy the old item back. The mark never hides a current item, which `read` tries first.
+        let wasMoved = isMoved(secret, defaults)
+        markMoved(secret, defaults)
         do {
             try current.delete(secret)
-        } catch let error as KeychainError where error.isMissingEntitlement {
+        } catch {
+            // Nothing was removed, so a secret that only the old keychain has must stay readable.
+            if !wasMoved { unmarkMoved(secret, defaults) }
+            guard let error = error as? KeychainError, error.isMissingEntitlement else { throw error }
             try old.delete(secret)
             return false
         }
-        markMoved(secret, defaults)
         do {
             try old.delete(secret)
             return false

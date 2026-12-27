@@ -292,6 +292,9 @@ User taps Play
 5. `LastFMClient.getSession(token:)` exchanges token for session key
 6. Session key + username stored in UserDefaults (persisted)
 
+**Disconnecting:** Removes the session, then the username, and turns scrobbling off. If the Keychain refuses to remove the
+session, the account stays as it was and the Last.fm page shows an error, so the user can try again.
+
 **Scrobbling:**
 - `PlayerEngine` calls `LastFMClient.updateNowPlaying(song:)` when track starts
 - `PlayerEngine` calls `LastFMClient.scrobble(song:startedAt:duration:)` when track reaches 50% or 4 minutes (whichever comes first)

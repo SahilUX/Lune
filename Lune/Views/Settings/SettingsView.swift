@@ -535,6 +535,7 @@ private struct LastFMSettingsPage: View {
     @State private var token = ""
     @State private var isWorking = false
     @State private var error: String?
+    @State private var disconnectFailed = false
     @State private var needsSignIn = false
 
     private var hasAccount: Bool { !lastfmUsername.isEmpty }
@@ -547,6 +548,11 @@ private struct LastFMSettingsPage: View {
                     .luneTitleAnchor(isHidden: $titleHidden)
                     .padding(.bottom, 20)
 
+                if disconnectFailed {
+                    LuneErrorBox(title: "Last.fm didn't disconnect",
+                                 message: "Lune couldn't remove your session from the Keychain, so your account is still here. Try again.")
+                        .padding(.bottom, 16)
+                }
                 if isConnected {
                     LuneRowContent(name: lastfmUsername, detail: "Your Last.fm account", accessory: .none) {
                         LuneRowIcon(systemImage: "person.fill")
@@ -558,7 +564,7 @@ private struct LastFMSettingsPage: View {
                     if let error {
                         LuneErrorBox(title: "Last.fm didn't connect", message: error)
                             .padding(.bottom, 16)
-                    } else if needsSignIn {
+                    } else if needsSignIn, !disconnectFailed {
                         LuneErrorBox(title: "Sign in to Last.fm again",
                                      message: "Lune couldn't read your saved session, so it isn't scrobbling.")
                             .padding(.bottom, 16)
@@ -596,8 +602,10 @@ private struct LastFMSettingsPage: View {
                         Task {
                             let oldCopyLeft = await LastFMClient.shared.disconnect()
                             library.leftoverSecrets.removed(.lastfmSessionKey, oldCopyLeft: oldCopyLeft)
-                            needsSignIn = false
                             error = nil
+                            disconnectFailed = oldCopyLeft == nil
+                            guard !disconnectFailed else { return }
+                            needsSignIn = false
                             step = .idle
                             token = ""
                         }
@@ -658,6 +666,7 @@ private struct LastFMSettingsPage: View {
     private func start() async {
         isWorking = true
         error = nil
+        disconnectFailed = false
         do {
             token = try await LastFMClient.shared.getToken()
             await LastFMClient.shared.openAuthPage(token: token)
@@ -671,6 +680,7 @@ private struct LastFMSettingsPage: View {
     private func finish() async {
         isWorking = true
         error = nil
+        disconnectFailed = false
         do {
             try await LastFMClient.shared.getSession(token: token)
             library.leftoverSecrets.saved(.lastfmSessionKey)
