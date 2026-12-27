@@ -126,6 +126,8 @@ own fonts in menus and alerts.
   Playback, Cache and the Last.fm switch apply at once; Server details are saved with the pinned Save. Under each server
   address field (here and in onboarding), a one-line muted note (`PlainHTTPNote`) warns when the address is plain
   `http://` to a host other than localhost; it never blocks Test connection or Save.
+- Playback has a Sound section with Volume levelling (Off, By song, By album). It scales the player volume by the
+  song's ReplayGain and never raises it above the volume slider.
 - About Lune is the 1f.15 About page: icon tile, name, version, one sentence, then Made by, Privacy policy,
   Send feedback, Open-source licences (a sheet), GitHub and Support my work (it unlocks nothing, and a Mac App
   Store build leaves it out through the `APP_STORE` compilation condition).
@@ -362,7 +364,7 @@ Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key i
 | Stream quality (bitrate cap) | UserDefaults | Original |
 | Cache size limit | UserDefaults | 2 GB |
 | Menu bar player enabled | UserDefaults | true |
-| ReplayGain mode | UserDefaults | Track |
+| Volume levelling (`replayGainMode`) | UserDefaults | Off |
 | Last.fm session key | UserDefaults | — |
 | Last.fm username | UserDefaults | — |
 | Last.fm scrobbling enabled | UserDefaults | false |
