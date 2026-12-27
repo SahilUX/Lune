@@ -147,10 +147,24 @@ struct LibraryLoadErrorView: View {
     @Environment(LibraryStore.self) private var library
 
     var body: some View {
-        LuneMessageView(title: "Couldn't load your library", message: message,
-                        systemImage: "exclamationmark.triangle",
-                        actionTitle: "Try again", actionIsPrimary: true) {
-            Task { await library.loadLibrary() }
+        if library.needsSignIn {
+            VStack(spacing: 0) {
+                LuneMessageView(title: "Sign in to your server again", message: message,
+                                systemImage: "key",
+                                actionTitle: "Open Settings", actionIsPrimary: true) {
+                    AppRouter.shared.selection = .settings
+                }
+                // Enough when the keychain was only locked.
+                Button("Try again") { Task { await library.loadLibrary() } }
+                    .buttonStyle(LunePlainButtonStyle())
+                    .padding(.top, -28)
+            }
+        } else {
+            LuneMessageView(title: "Couldn't load your library", message: message,
+                            systemImage: "exclamationmark.triangle",
+                            actionTitle: "Try again", actionIsPrimary: true) {
+                Task { await library.loadLibrary() }
+            }
         }
     }
 }

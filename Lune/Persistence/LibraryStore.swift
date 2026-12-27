@@ -18,8 +18,13 @@ final class LibraryStore {
     var isLoading = false
     /// Why the last library load failed, in words for the user. Nil while loading and after a success.
     var error: String?
+    /// The saved server has no password or API key that Lune can read, so the user has to enter it again.
+    private(set) var needsSignIn = false
     /// Why the last Add to Playlist failed. Held here because the row whose menu started it can go away.
     var playlistAddError: String?
+    /// Old logins still in the login keychain. Kept until Lune quits, because the removal can happen
+    /// during onboarding, before the Settings page that names them is open.
+    var leftoverSecrets = LeftoverSecrets()
     private var loadTask: Task<Void, Never>?
 
     private static let log = Logger(subsystem: "com.sahil.lune", category: "LibraryStore")
@@ -49,8 +54,10 @@ final class LibraryStore {
         switch credential {
         case .password(let password):
             try KeychainStore.set(password, for: .serverPassword)
+            leftoverSecrets.saved(.serverPassword)
         case .apiKey(let key):
             try KeychainStore.set(key, for: .serverAPIKey)
+            leftoverSecrets.saved(.serverAPIKey)
         }
 
         // 2. The config.
@@ -62,7 +69,7 @@ final class LibraryStore {
         switch credential {
         case .password:
             defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
-            Self.removeSecret(.serverAPIKey)  // unused now that the config says "password"
+            removeSecret(.serverAPIKey)  // unused now that the config says "password"
         case .apiKey:
             defaults.removeObject(forKey: StoredSecret.serverAPIKey.rawValue)
             // Same server and username: keep the password so the user can switch back.
@@ -71,18 +78,23 @@ final class LibraryStore {
                 $0.localURL == config.localURL && $0.remoteURL == config.remoteURL && $0.username == config.username
             } ?? false
             if !sameServer {
-                Self.removeSecret(.serverPassword)
+                removeSecret(.serverPassword)
                 defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
             }
         }
-        Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
+        let reload = needsSignIn
+        needsSignIn = false
+        Task {
+            await SubsonicClient.shared.configure(config: config, credential: credential)
+            if reload { await loadLibrary() }
+        }
     }
 
-    private static func removeSecret(_ secret: StoredSecret) {
+    private func removeSecret(_ secret: StoredSecret) {
         do {
-            try KeychainStore.delete(secret)
+            leftoverSecrets.removed(secret, oldCopyLeft: try KeychainStore.delete(secret))
         } catch {
-            log.error("Couldn't remove \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
+            Self.log.error("Couldn't remove \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -95,6 +107,12 @@ final class LibraryStore {
             return .password(KeychainStore.value(for: .serverPassword) ?? "")
         case .apiKey:
             return .apiKey(KeychainStore.value(for: .serverAPIKey) ?? "")
+        }
+    }
+
+    private static func isEmpty(_ credential: SubsonicCredential) -> Bool {
+        switch credential {
+        case .password(let secret), .apiKey(let secret): secret.isEmpty
         }
     }
 
@@ -113,6 +131,7 @@ final class LibraryStore {
               let config = try? JSONDecoder().decode(ServerConfig.self, from: data) else { return }
         serverConfig = config
         let credential = Self.credential(for: config)
+        needsSignIn = Self.isEmpty(credential)
         Task { await SubsonicClient.shared.configure(config: config, credential: credential) }
     }
 
@@ -124,7 +143,18 @@ final class LibraryStore {
         #if DEBUG
         if SnapshotMode.isActive { return }  // fixtures are set by the snapshot driver
         #endif
-        guard serverConfig != nil else { return }
+        guard let serverConfig else { return }
+        if needsSignIn {
+            // The Keychain may have been locked at launch, so look again.
+            let credential = Self.credential(for: serverConfig)
+            guard !Self.isEmpty(credential) else {
+                let secret = serverConfig.signInMethod == .apiKey ? "API key" : "password"
+                error = "Lune couldn't read your saved \(secret). In Settings > Server, enter it and choose Save."
+                return
+            }
+            needsSignIn = false
+            await SubsonicClient.shared.configure(config: serverConfig, credential: credential)
+        }
         loadTask?.cancel()
         let task = Task { await performLoad() }
         loadTask = task

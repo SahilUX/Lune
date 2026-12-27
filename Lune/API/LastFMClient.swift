@@ -31,13 +31,20 @@ actor LastFMClient {
     private var isAuthenticating = false
 
     var sessionKey: String? {
-        get { KeychainStore.value(for: .lastfmSessionKey) }
-        set { KeychainStore.store(newValue, for: .lastfmSessionKey) }
+        KeychainStore.value(for: .lastfmSessionKey)
     }
 
     var username: String? {
         get { UserDefaults.standard.string(forKey: "lastfmUsername") }
         set { UserDefaults.standard.set(newValue, forKey: "lastfmUsername") }
+    }
+
+    /// An account is connected, but Lune can't read its session, so nothing is scrobbled.
+    var needsSignIn: Bool {
+        #if DEBUG
+        if SnapshotMode.isActive { return false }
+        #endif
+        return !(username ?? "").isEmpty && sessionKey == nil
     }
 
     var isAuthenticated: Bool {
@@ -88,13 +95,25 @@ actor LastFMClient {
             throw LastFMError.invalidSession
         }
 
-        self.sessionKey = sessionKey
+        try KeychainStore.set(sessionKey, for: .lastfmSessionKey)
+        UserDefaults.standard.removeObject(forKey: StoredSecret.lastfmSessionKey.rawValue)
         self.username = username
     }
 
-    func disconnect() async {
-        sessionKey = nil
-        username = nil
+    /// True when an older copy of the session is still in the login keychain, nil when the session
+    /// couldn't be removed and the account is still connected.
+    func disconnect() async -> Bool? {
+        let oldCopyLeft = KeychainStore.store(nil, for: .lastfmSessionKey)
+        Self.forgetAccount(oldCopyLeft: oldCopyLeft, defaults: .standard)
+        return oldCopyLeft
+    }
+
+    /// Takes the result of removing the session. While the session is still saved, the account stays
+    /// too, or Settings would offer no way to try again.
+    static func forgetAccount(oldCopyLeft: Bool?, defaults: UserDefaults) {
+        guard oldCopyLeft != nil else { return }
+        defaults.removeObject(forKey: "lastfmUsername")
+        defaults.set(false, forKey: "lastfmEnabled")
     }
 
     // MARK: - Stats

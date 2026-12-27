@@ -31,7 +31,7 @@ Xcode builds only run on macOS. The commands below are for a Mac with Xcode (`pr
    xcodebuild -project Lune.xcodeproj -scheme Lune -configuration Debug CODE_SIGNING_ALLOWED=NO -derivedDataPath ./.dd test
    ```
 
-   Verified 2026-12-27 with Xcode 27.3: 31 tests, `TEST SUCCEEDED`. The tests are XCTest, in `LuneTests/`. The target is not hosted by the app, because a hosted run would launch Lune with the real settings and Keychain. It compiles the app's Swift sources (all but `Lune/App/LuneApp.swift`) into the test bundle, so tests use app types directly, without `@testable import Lune`. Tests must not touch the network, the Keychain or the shared singletons. They don't cover the UI, so also check a change by using the app against a Navidrome server.
+   Verified 2026-12-27 with Xcode 27.3: 53 tests, `TEST SUCCEEDED`. The tests are XCTest, in `LuneTests/`. The target is not hosted by the app, because a hosted run would launch Lune with the real settings and Keychain. It compiles the app's Swift sources (all but `Lune/App/LuneApp.swift`) into the test bundle, so tests use app types directly, without `@testable import Lune`. Tests must not touch the network, the Keychain or the shared singletons. They don't cover the UI, so also check a change by using the app against a Navidrome server.
 
 If you change `project.yml`, or add, move or remove a source, test or fixture file, run `xcodegen generate` and commit the regenerated `Lune.xcodeproj` and `Lune/Info.plist`. The app version (`CFBundleShortVersionString`, `CFBundleVersion`) is set in `project.yml`; editing the plist alone gets reset. Verified 2026-12-20 with XcodeGen 2.46.0.
 
@@ -39,7 +39,7 @@ If you change `project.yml`, or add, move or remove a source, test or fixture fi
 
 - Swift 6 strict concurrency: mark UI types `@MainActor`, keep shared state in actors or `@Observable` types, and avoid `@unchecked Sendable` and `nonisolated(unsafe)` (the certificate-pinning code uses the former; don't add more without a comment saying why).
 - SwiftUI for all UI. No third-party packages; use system frameworks.
-- Credentials go in the Keychain, never in `UserDefaults` or source. Never commit `Lune/Config/Secrets.swift`.
+- Credentials go in the Keychain, never in `UserDefaults` or source. They go through `KeychainStore`, which uses the data protection keychain; builds without signing fall back to the login keychain. Never commit `Lune/Config/Secrets.swift`.
 - Certificate trust is pinned per host, with normal TLS checks everywhere else. Don't add a code path that accepts any certificate.
 - The app is sandboxed (`Lune/Lune.entitlements`, generated from `project.yml`). A feature that needs files, devices or incoming connections needs its own entitlement. Builds made with `CODE_SIGNING_ALLOWED=NO` have no entitlements, so they run outside the sandbox: check sandbox behaviour with a signed build.
 - Stored data (UserDefaults keys, Keychain items, the track cache layout) is read by every installed version. Changing it needs a migration.
