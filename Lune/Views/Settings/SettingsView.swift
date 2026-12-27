@@ -54,7 +54,7 @@ struct SettingsView: View {
             #if DEBUG
             if SnapshotMode.isActive { return }
             #endif
-            cacheBytes = await TrackCache.shared.totalBytes()
+            cacheBytes = await Self.storedBytes()
         }
         #if DEBUG
         .onAppear {
@@ -97,6 +97,13 @@ struct SettingsView: View {
 
     private var playbackDetail: String {
         "\(Self.formatName(localFormat)) at home · \(Self.formatName(remoteFormat)) away"
+    }
+
+    /// Songs and artwork on disk.
+    static func storedBytes() async -> Int64 {
+        let songs = await TrackCache.shared.totalBytes()
+        let artwork = await ImageCache.shared.totalBytes()
+        return songs + artwork
     }
 
     static func formatName(_ format: String) -> String {
@@ -441,7 +448,7 @@ private struct CacheSettingsPage: View {
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                Text("stored for offline listening")
+                Text("songs and artwork stored on this Mac")
                     .font(LuneFont.detail)
                     .foregroundStyle(LuneColor.inkMuted)
             }
@@ -464,7 +471,7 @@ private struct CacheSettingsPage: View {
                 Task {
                     await TrackCache.shared.clear()
                     await ImageCache.shared.clear()
-                    cacheBytes = await TrackCache.shared.totalBytes()
+                    cacheBytes = await SettingsView.storedBytes()
                 }
             }
             .disabled(cacheBytes == 0)
