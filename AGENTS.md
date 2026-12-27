@@ -48,3 +48,5 @@ If you change `project.yml`, or add, move or remove a source, test or fixture fi
 ## Releasing
 
 `scripts/release.sh` builds a signed, notarized Developer ID DMG; `README.md` ("Releasing") has the steps and prerequisites. It needs the maintainer's signing certificate and notarytool profile, so it only runs on the maintainer's Mac.
+
+Don't release a build with the sandbox, as a DMG or on TestFlight beyond internal testers, until a signed build has been tried over a real 1.1 installation: check that settings, caches, saved logins, Last.fm and a pinned certificate carry over. Tests of unsigned builds don't run in the sandbox, and the move into it is one-way.
