@@ -227,6 +227,50 @@ final class SecretVaultTests: XCTestCase {
         XCTAssertNil(old.items[.lastfmSessionKey])
     }
 
+    func testLeftoverIsKeptUntilItIsRemovedOrThatLoginIsSavedAgain() throws {
+        let defaults = try makeDefaults()
+        let vault = makeVault()
+        var leftovers = LeftoverSecrets()
+        func remove(_ secret: StoredSecret) {
+            leftovers.removed(secret, oldCopyLeft: try? vault.remove(secret, defaults: defaults))
+        }
+        old.items = [.serverPassword: "secret", .serverAPIKey: "key"]
+        old.failure = errSecInvalidOwnerEdit
+        remove(.serverAPIKey)
+        remove(.serverPassword)
+        XCTAssertTrue(leftovers.contains(.serverAPIKey))
+        XCTAssertTrue(leftovers.contains(.serverPassword))
+        XCTAssertFalse(leftovers.contains(.lastfmSessionKey))
+
+        try vault.write("new", for: .serverPassword, defaults: defaults)
+        leftovers.saved(.serverPassword)
+        XCTAssertFalse(leftovers.contains(.serverPassword))
+        XCTAssertTrue(leftovers.contains(.serverAPIKey), "saving another kind of login clears only that kind")
+
+        old.failure = nil
+        current.failure = errSecInteractionNotAllowed
+        remove(.serverAPIKey)
+        XCTAssertTrue(leftovers.contains(.serverAPIKey), "the removal failed, so the copy is still there")
+        current.failure = nil
+        remove(.serverAPIKey)
+        XCTAssertNil(old.items[.serverAPIKey])
+        XCTAssertFalse(leftovers.contains(.serverAPIKey))
+    }
+
+    /// The names are those of the items that version 1.1 saved.
+    func testLeftoverNoteNamesTheItem() {
+        let names: [(StoredSecret, String, String)] = [
+            (.serverPassword, "old password", "“Lune (serverPassword)”"),
+            (.serverAPIKey, "old API key", "“Lune (serverAPIKey)”"),
+            (.lastfmSessionKey, "old Last.fm session", "“Lune (lastfmSessionKey)”"),
+        ]
+        for (secret, login, item) in names {
+            let note = LeftoverSecrets.note(for: secret)
+            XCTAssertTrue(note.contains(login), note)
+            XCTAssertTrue(note.contains(item), note)
+        }
+    }
+
     func testUnsignedBuildUsesTheLoginKeychain() throws {
         let defaults = try makeDefaults()
         current.lacksEntitlement = true

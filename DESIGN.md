@@ -372,8 +372,9 @@ Stored in `UserDefaults` (non-sensitive) and Keychain (password, or an API key i
 Secrets are in the data protection keychain, where any build signed by the same team can read them. Versions up to 1.1
 used the login keychain. Lune copies those items once, checks that each copy reads back, and leaves the old ones in place
 for older versions. A new login doesn't change the old item; removing a login removes both. If macOS won't let Lune read
-an old item, Lune asks the user to sign in again. If it won't let Lune delete one, Lune stops using it, and a note in
-Settings says how to remove it in Keychain Access.
+an old item, Lune asks the user to sign in again. If it won't let Lune delete one, Lune stops using it, and a note
+on the Server or Last.fm page in Settings names the item to delete in Keychain Access, such as “Lune (serverAPIKey)”.
+The note stays until Lune quits, removes the old item, or saves a login of the same kind again.
 
 Lune runs in the App Sandbox, so its settings and caches live in `~/Library/Containers/com.sahil.lune`. The first time
 a sandboxed Lune opens, macOS creates that folder and brings over what an earlier version left: the settings file by

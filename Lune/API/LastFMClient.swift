@@ -100,8 +100,9 @@ actor LastFMClient {
         self.username = username
     }
 
-    /// True when an older copy of the session is still in the login keychain.
-    func disconnect() async -> Bool {
+    /// True when an older copy of the session is still in the login keychain, nil when the session
+    /// couldn't be removed.
+    func disconnect() async -> Bool? {
         let oldCopyLeft = KeychainStore.store(nil, for: .lastfmSessionKey)
         username = nil
         return oldCopyLeft
