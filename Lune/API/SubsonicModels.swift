@@ -139,6 +139,7 @@ extension Song {
         case transcodedSuffix, transcodedContentType
         case bitRate, size
         case isStarred = "starred"
+        case replayGain
     }
 
     init(from decoder: Decoder) throws {
@@ -160,6 +161,8 @@ extension Song {
         bitRate = try c.decodeIfPresent(Int.self, forKey: .bitRate)
         size = try c.decodeIfPresent(Int64.self, forKey: .size)
         isStarred = (try? c.decodeIfPresent(String.self, forKey: .isStarred)) != nil
+        // Optional extra data: a malformed value must not lose the song.
+        replayGain = (try? c.decodeIfPresent(ReplayGain.self, forKey: .replayGain)) ?? nil
     }
 }
 
