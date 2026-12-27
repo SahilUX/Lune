@@ -12,6 +12,9 @@ final class PlayerEngine {
     private let avPlayer = AVPlayer()
     /// Keeps the loader alive for the current item (AVFoundation holds its delegate weakly).
     private var assetLoader: PinnedAssetLoader?
+    /// ReplayGain of the item in `avPlayer`. `currentSong` changes before its item is loaded, while
+    /// the previous one still plays.
+    private var loadedReplayGain: ReplayGain?
     private(set) var queue: [Song] = [] { didSet { refreshCurrentSongID() } }
     private(set) var currentIndex: Int = -1 { didSet { refreshCurrentSongID() } }
     /// Id of the playing song. Rows watch this instead of `currentSong`, which also changes
@@ -216,6 +219,7 @@ final class PlayerEngine {
         currentIndex = -1
         currentLyrics = nil
         avPlayer.replaceCurrentItem(with: nil)
+        loadedReplayGain = nil
         isPlaying = false
         playbackFailed = false
         nowPlayingBridge?.clear()
@@ -232,9 +236,9 @@ final class PlayerEngine {
 
     // MARK: - Private
 
-    /// The player's volume is the user's volume scaled by the current song's levelling.
+    /// The player's volume is the user's volume scaled by the loaded song's levelling.
     private func applyVolume() {
-        avPlayer.volume = volume * replayGainMode.scale(for: currentSong?.replayGain)
+        avPlayer.volume = volume * replayGainMode.scale(for: loadedReplayGain)
     }
 
     private func cancelPendingLoads() {
@@ -266,6 +270,7 @@ final class PlayerEngine {
                 self.setItem(url: streamURL, song: song)
             } else {
                 self.avPlayer.replaceCurrentItem(with: nil)
+                self.loadedReplayGain = nil
                 self.markPlaybackFailed()
             }
         }
@@ -313,8 +318,10 @@ final class PlayerEngine {
             }
         }
         pendingScrobble = (song, Date())
-        applyVolume()
+        // In this order, so the previous item doesn't play on at the new song's level.
         avPlayer.replaceCurrentItem(with: item)
+        loadedReplayGain = song.replayGain
+        applyVolume()
         nowPlayingBridge?.update(song: song)
 
         // Now-playing pings and lyrics are independent, so a slow scrobble request
