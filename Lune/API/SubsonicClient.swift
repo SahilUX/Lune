@@ -47,7 +47,13 @@ struct SubsonicURLBuilder: Sendable {
         // A server behind a reverse proxy can live under a path. Percent-encoded, so it stays as typed.
         var basePath = components.percentEncodedPath
         while basePath.hasSuffix("/") { basePath.removeLast() }
+        // An address copied from the web player ends in /app/#/..., which isn't where the API is.
+        if let suffix = ["/app", "/rest"].first(where: basePath.hasSuffix) {
+            basePath.removeLast(suffix.count)
+            while basePath.hasSuffix("/") { basePath.removeLast() }
+        }
         components.percentEncodedPath = basePath + "/rest/\(endpoint)"
+        components.fragment = nil
         components.queryItems = auth + params
         // URLComponents leaves "+" as it is, and servers read that as a space.
         components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")

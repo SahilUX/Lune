@@ -35,6 +35,16 @@ final class URLBuilderTests: XCTestCase {
         try assertAddress(" https://example.com/navidrome/ ", calls: "https://example.com/navidrome/rest/ping")
     }
 
+    func testWebPlayerAndAPIEndingsAreDropped() throws {
+        for address in ["https://example.com/app", "https://example.com/app/",
+                        "https://example.com/app/#/login", "https://example.com/rest"] {
+            try assertAddress(address, calls: "https://example.com/rest/ping")
+            XCTAssertNil(try components(url(address)).fragment, address)
+        }
+        try assertAddress("https://example.com/navidrome/app/", calls: "https://example.com/navidrome/rest/ping")
+        try assertAddress("https://example.com/myapp", calls: "https://example.com/myapp/rest/ping")
+    }
+
     func testEncodedCharactersInThePathAreKept() throws {
         try assertAddress("https://example.com/my%20music%2Fbox", calls: "https://example.com/my%20music%2Fbox/rest/ping")
     }
