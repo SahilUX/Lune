@@ -58,6 +58,14 @@ struct ContentView: View {
             }
         }
         .onChange(of: router.revealRequest) { _, _ in revealPage() }
+        .alert("Couldn't add to the playlist", isPresented: Binding(
+            get: { library.playlistAddError != nil },
+            set: { if !$0 { library.playlistAddError = nil } }
+        ), presenting: library.playlistAddError) { _ in
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text($0)
+        }
         .environment(drawer)
         .environment(\.isDrawerCovered, isPlayerOverlayShown)
         .focusedSceneValue(\.showSearch, library.serverConfig == nil ? nil : ShowSearchAction { showSearch() })

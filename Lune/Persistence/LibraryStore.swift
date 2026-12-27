@@ -20,6 +20,8 @@ final class LibraryStore {
     var error: String?
     /// The saved server has no password or API key that Lune can read, so the user has to enter it again.
     private(set) var needsSignIn = false
+    /// Why the last Add to Playlist failed. Held here because the row whose menu started it can go away.
+    var playlistAddError: String?
     private var loadTask: Task<Void, Never>?
 
     private static let log = Logger(subsystem: "com.sahil.lune", category: "LibraryStore")
@@ -198,6 +200,15 @@ final class LibraryStore {
         #endif
         if let updated = try? await SubsonicClient.shared.getStarred() {
             await MainActor.run { starredSongs = updated }
+        }
+    }
+
+    func add(_ song: Song, to playlist: Playlist) async {
+        do {
+            try await SubsonicClient.shared.updatePlaylist(id: playlist.id, songIdsToAdd: [song.id])
+            await refreshPlaylists()
+        } catch {
+            playlistAddError = "“\(song.title)” wasn't added to “\(playlist.name)”. \(error.localizedDescription)"
         }
     }
 

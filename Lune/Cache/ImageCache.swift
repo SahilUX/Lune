@@ -57,6 +57,12 @@ actor ImageCache {
         return img
     }
 
+    /// Bytes of artwork on disk.
+    func totalBytes() -> Int64 {
+        let files = (try? FileManager.default.contentsOfDirectory(at: diskDir, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+    }
+
     /// Forgets every cached cover, in memory and on disk.
     func clear() {
         memory.removeAllObjects()
