@@ -41,9 +41,12 @@ If you change `project.yml`, or add, move or remove a source, test or fixture fi
 - SwiftUI for all UI. No third-party packages; use system frameworks.
 - Credentials go in the Keychain, never in `UserDefaults` or source. Never commit `Lune/Config/Secrets.swift`.
 - Certificate trust is pinned per host, with normal TLS checks everywhere else. Don't add a code path that accepts any certificate.
+- The app is sandboxed (`Lune/Lune.entitlements`, generated from `project.yml`). A feature that needs files, devices or incoming connections needs its own entitlement. Builds made with `CODE_SIGNING_ALLOWED=NO` have no entitlements, so they run outside the sandbox: check sandbox behaviour with a signed build.
 - Stored data (UserDefaults keys, Keychain items, the track cache layout) is read by every installed version. Changing it needs a migration.
 - Branch from `main`, keep commits focused, and open a pull request.
 
 ## Releasing
 
 `scripts/release.sh` builds a signed, notarized Developer ID DMG; `README.md` ("Releasing") has the steps and prerequisites. It needs the maintainer's signing certificate and notarytool profile, so it only runs on the maintainer's Mac.
+
+Don't release a build with the sandbox, as a DMG or on TestFlight beyond internal testers, until a signed build has been tried over a real 1.1 installation: check that settings, caches, saved logins, Last.fm and a pinned certificate carry over. Tests of unsigned builds don't run in the sandbox, and the move into it is one-way.
