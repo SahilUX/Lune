@@ -8,7 +8,7 @@ A native macOS music client for Navidrome/Subsonic servers with Last.fm scrobbli
 - **Library Management**: Browse artists, albums, songs, genres, and playlists
 - **Now Playing**: Expanded player with album artwork, lyrics, and vinyl/album art toggle
 - **Picture-in-Picture**: Floating player window that stays on top
-- **Smart Playlist**: Drag-and-drop songs into playlists with multi-select support
+- **Playlists**: Play the playlists on your server and add songs to them
 - **Formatting Control**: Choose streaming format (MP3, AAC, FLAC, Opus) and bitrate for local and remote networks
 - **Volume Levelling**: Turn louder songs or albums down, using the ReplayGain tags in your files (off by default)
 - **Favorites**: Star songs for quick access
@@ -36,7 +36,7 @@ The DMG is signed with a Developer ID certificate and notarized by Apple, so it 
 ## Building from source
 
 1. Clone the repository
-2. Copy `Lune/Config/Secrets.swift.template` to `Lune/Config/Secrets.swift` (gitignored). The placeholder values are enough to build; to use Last.fm, put the API key and secret of your own [Last.fm API account](https://www.last.fm/api/account/create) there
+2. Copy `Lune/Config/Secrets.swift.template` to `Lune/Config/Secrets.swift` (gitignored). The placeholder values are enough to build; to use Last.fm, put the API key and secret of your own [Last.fm API account](https://www.last.fm/api/account/create) there. Creating a new key needs a Last.fm Pro subscription; a key you already have can still scrobble. With the placeholders, everything except Last.fm works
 3. Open `Lune.xcodeproj` in Xcode
 4. Build and run with `Cmd+B`
 
