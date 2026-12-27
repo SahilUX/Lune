@@ -8,6 +8,37 @@ enum StoredSecret: String, CaseIterable, Sendable {
     case serverPassword
     case serverAPIKey
     case lastfmSessionKey
+
+    /// The item's name in Keychain Access. Versions up to 1.1 use the same one.
+    var itemLabel: String { "Lune (\(rawValue))" }
+}
+
+/// Removed secrets whose old copy macOS kept in the login keychain, so Settings can name them.
+struct LeftoverSecrets: Equatable, Sendable {
+    private var secrets: Set<StoredSecret> = []
+
+    func contains(_ secret: StoredSecret) -> Bool { secrets.contains(secret) }
+
+    /// `oldCopyLeft` is nil when the removal failed, which changes nothing.
+    mutating func removed(_ secret: StoredSecret, oldCopyLeft: Bool?) {
+        switch oldCopyLeft {
+        case true?: secrets.insert(secret)
+        case false?: secrets.remove(secret)
+        case nil: break
+        }
+    }
+
+    /// Lune uses a login of this kind again, so the note about the old one no longer applies.
+    mutating func saved(_ secret: StoredSecret) { secrets.remove(secret) }
+
+    static func note(for secret: StoredSecret) -> String {
+        let name = switch secret {
+        case .serverPassword: "password"
+        case .serverAPIKey: "API key"
+        case .lastfmSessionKey: "Last.fm session"
+        }
+        return "Lune no longer uses your old \(name), but macOS kept a copy. To remove it, delete “\(secret.itemLabel)” from the login keychain in Keychain Access."
+    }
 }
 
 enum KeychainError: LocalizedError, CustomStringConvertible {
@@ -113,7 +144,7 @@ struct KeychainBackend: SecretBackend {
     func add(_ value: String, for secret: StoredSecret) throws {
         var item = query(secret)
         item[kSecValueData as String] = Data(value.utf8)
-        item[kSecAttrLabel as String] = "Lune (\(secret.rawValue))"
+        item[kSecAttrLabel as String] = secret.itemLabel
         // Music keeps playing while the Mac is locked.
         if usesDataProtection { item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock }
         let status = SecItemAdd(item as CFDictionary, nil)
@@ -363,8 +394,8 @@ enum KeychainStore {
 
     /// Stores a new value (or removes it when nil) and clears any legacy
     /// UserDefaults copy once the Keychain holds it. True when a removal left an older copy in the
-    /// login keychain.
-    static func store(_ value: String?, for secret: StoredSecret, defaults: UserDefaults = .standard) -> Bool {
+    /// login keychain, nil when the change failed.
+    static func store(_ value: String?, for secret: StoredSecret, defaults: UserDefaults = .standard) -> Bool? {
         do {
             var oldCopyLeft = false
             if let value, !value.isEmpty {
@@ -376,7 +407,7 @@ enum KeychainStore {
             return oldCopyLeft
         } catch {
             log.error("Couldn't save \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
-            return false
+            return nil
         }
     }
 }

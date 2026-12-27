@@ -22,6 +22,9 @@ final class LibraryStore {
     private(set) var needsSignIn = false
     /// Why the last Add to Playlist failed. Held here because the row whose menu started it can go away.
     var playlistAddError: String?
+    /// Old logins still in the login keychain. Kept until Lune quits, because the removal can happen
+    /// during onboarding, before the Settings page that names them is open.
+    var leftoverSecrets = LeftoverSecrets()
     private var loadTask: Task<Void, Never>?
 
     private static let log = Logger(subsystem: "com.sahil.lune", category: "LibraryStore")
@@ -35,9 +38,7 @@ final class LibraryStore {
     /// Saves in an order that keeps the old setup working if any step fails: the new secret
     /// goes to the Keychain, then the config to UserDefaults, and only then is the credential
     /// the new config no longer uses removed. Nothing is reconfigured until all of that works.
-    /// True when an older copy of the removed credential is still in the login keychain.
-    @discardableResult
-    func saveServerConfig(_ entered: ServerConfig, credential: SubsonicCredential) throws -> Bool {
+    func saveServerConfig(_ entered: ServerConfig, credential: SubsonicCredential) throws {
         let defaults = UserDefaults.standard
         // The sign-in method saved with the config always matches the credential being saved.
         let method: AuthMethod
@@ -53,8 +54,10 @@ final class LibraryStore {
         switch credential {
         case .password(let password):
             try KeychainStore.set(password, for: .serverPassword)
+            leftoverSecrets.saved(.serverPassword)
         case .apiKey(let key):
             try KeychainStore.set(key, for: .serverAPIKey)
+            leftoverSecrets.saved(.serverAPIKey)
         }
 
         // 2. The config.
@@ -63,11 +66,10 @@ final class LibraryStore {
         serverConfig = config
 
         // 3. Clean-up. The config is already saved, so a failure here is logged, not thrown.
-        var oldCopyLeft = false
         switch credential {
         case .password:
             defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
-            oldCopyLeft = Self.removeSecret(.serverAPIKey)  // unused now that the config says "password"
+            removeSecret(.serverAPIKey)  // unused now that the config says "password"
         case .apiKey:
             defaults.removeObject(forKey: StoredSecret.serverAPIKey.rawValue)
             // Same server and username: keep the password so the user can switch back.
@@ -76,7 +78,7 @@ final class LibraryStore {
                 $0.localURL == config.localURL && $0.remoteURL == config.remoteURL && $0.username == config.username
             } ?? false
             if !sameServer {
-                oldCopyLeft = Self.removeSecret(.serverPassword)
+                removeSecret(.serverPassword)
                 defaults.removeObject(forKey: StoredSecret.serverPassword.rawValue)
             }
         }
@@ -86,16 +88,13 @@ final class LibraryStore {
             await SubsonicClient.shared.configure(config: config, credential: credential)
             if reload { await loadLibrary() }
         }
-        return oldCopyLeft
     }
 
-    /// True when an older copy is still in the login keychain.
-    private static func removeSecret(_ secret: StoredSecret) -> Bool {
+    private func removeSecret(_ secret: StoredSecret) {
         do {
-            return try KeychainStore.delete(secret)
+            leftoverSecrets.removed(secret, oldCopyLeft: try KeychainStore.delete(secret))
         } catch {
-            log.error("Couldn't remove \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
-            return false
+            Self.log.error("Couldn't remove \(secret.rawValue, privacy: .public): \(String(describing: error), privacy: .public)")
         }
     }
 
